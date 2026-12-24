@@ -34,67 +34,44 @@ js_trans_dict = {}  # //.TRANS:
 js_line_numbers = []
 js_line_numbers_dict = {}
 
+# The string can be on the line after _( so match on the whole file, not
+# line by line.
+TOKEN_RE = re.compile(
+    r"""//\.TRANS:(?P<note>[^\n]*\n?)"""
+    r"""|_\(\s*(?:"(?P<double>(?:[^"\\]|\\.)*)"|'(?P<single>(?:[^'\\]|\\.)*)')\s*\)"""
+)
+
 def mine_path(js_files, root_path):
 
     trans_note = []
     for path in js_files:
         basename = os.path.basename(path)
-        js_fd = open(path, "r", encoding="utf-8")
+        with open(path, "r", encoding="utf-8") as js_fd:
+            content = js_fd.read()
 
-        count = 1
-        for line in js_fd:
-            tmp = line.split("//.TRANS:")
-            if len(tmp) > 1:
-                if not tmp[1] in trans_note:
-                    trans_note.append(tmp[1])
+        for match in TOKEN_RE.finditer(content):
+            if match["note"] is not None:
+                if not match["note"] in trans_note:
+                    trans_note.append(match["note"])
+                continue
 
-            tmp = line.split('_("')            
-            if len(tmp) > 1:
-                for i in range(len(tmp)):
-                    if i == 0:
-                        continue
-                    phrase = tmp[i].split('")')[0];
+            phrase = match["double"] if match["double"] is not None else match["single"]
+            count = content.count("\n", 0, match.start()) + 1
+            line_number = "%s/%s:%d" % (root_path, basename, count)
+            if phrase in js_list:
+                if not line_number in js_line_numbers_dict[phrase]:
+                    js_line_numbers_dict[phrase].append(line_number)
+            else:
+                js_list.append(phrase)
+                js_line_numbers_dict[phrase] = [line_number]
 
-                    line_number = "%s/%s:%d" % (root_path, basename, count)
-                    if phrase in js_list:
-                        if not line_number in js_line_numbers_dict[phrase]:
-                            js_line_numbers_dict[phrase].append(line_number)
-                    else:
-                        js_list.append(phrase)
-                        js_line_numbers_dict[phrase] = [line_number]
-
-                    if len(trans_note) > 0:
-                        if phrase in js_trans_dict:
-                            for note in trans_note:
-                                js_trans_dict[phrase].append(note)
-                        else:
-                            js_trans_dict[phrase] = trans_note
-                        trans_note = []
-
-            tmp = line.split("_('")            
-            if len(tmp) > 1:
-                for i in range(len(tmp)):
-                    if i == 0:
-                        continue
-                    phrase = tmp[i].split("')")[0];
-
-                    line_number = "%s/%s:%d" % (root_path, basename, count)
-                    if phrase in js_list:
-                        if not line_number in js_line_numbers_dict[phrase]:
-                            js_line_numbers_dict[phrase].append(line_number)
-                    else:
-                        js_list.append(phrase)
-                        js_line_numbers_dict[phrase] = [line_number]
-
-                    if len(trans_note) > 0:
-                        if phrase in js_trans_dict:
-                            for note in trans_note:
-                                js_trans_dict[phrase].append(note)
-                        else:
-                            js_trans_dict[phrase] = trans_note
-                        trans_note = []
-
-            count += 1
+            if len(trans_note) > 0:
+                if phrase in js_trans_dict:
+                    for note in trans_note:
+                        js_trans_dict[phrase].append(note)
+                else:
+                    js_trans_dict[phrase] = trans_note
+                trans_note = []
 
 
 def mine_js_files(js_pathname, pot_filename):
