@@ -1,0 +1,35 @@
+import tempfile
+import unittest
+from pathlib import Path
+
+from js2js import mine_js_file, translate_line
+
+
+class JsTranslationTests(unittest.TestCase):
+    def test_mixed_quotes_on_one_line(self):
+        line = "const x = _('Hi') + _(\"Bye\");\n"
+        self.assertEqual(
+            translate_line(line, {'Hi': 'Hola', 'Bye': 'Adios'}),
+            "const x = _('Hola') + _(\"Adios\");\n",
+        )
+
+    def test_js_and_json_output(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'js').mkdir()
+            (root / 'plugins').mkdir()
+            source = "_('Hi') + _(\"Bye\")\n"
+            (root / 'js' / 'app.js').write_text(source, encoding='utf-8')
+            (root / 'plugins' / 'plugin.json').write_text(source, encoding='utf-8')
+            catalog = root / 'es.po'
+            catalog.write_text('msgid "Hi"\nmsgstr "Hola"\nmsgid "Bye"\nmsgstr "Adios"\n', encoding='utf-8')
+
+            mine_js_file(str(root), str(catalog))
+
+            expected = "_('Hola') + _(\"Adios\")\n"
+            self.assertEqual((root / 'js' / 'app_.js').read_text(encoding='utf-8'), expected)
+            self.assertEqual((root / 'plugins' / 'plugin_.json').read_text(encoding='utf-8'), expected)
+
+
+if __name__ == '__main__':
+    unittest.main()
