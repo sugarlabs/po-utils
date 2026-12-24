@@ -145,6 +145,18 @@ def mine_js_files(js_pathname, pot_filename):
     print(js_files)
     mine_path(js_files, "js/js-export")
 
+    js_files = glob.glob(os.path.join(js_pathname, 'js/activity', '*js'))
+    print(js_files)
+    mine_path(js_files, "js/activity")
+
+    js_files = glob.glob(os.path.join(js_pathname, 'js/palette', '*js'))
+    print(js_files)
+    mine_path(js_files, "js/palette")
+
+    js_files = glob.glob(os.path.join(js_pathname, 'js/practiceLessons', '*js'))
+    print(js_files)
+    mine_path(js_files, "js/practiceLessons")
+
     js_files = glob.glob(os.path.join(js_pathname, 'planet/js', '*js'))
     print(js_files)
     mine_path(js_files, "planet/js")
