@@ -110,11 +110,19 @@ def convert_pot_to_po(pot_filename, po_filename, trans_filename):
         elif line[0:8] == "#~msgstr":
             if key == "":
                 continue
+            value = line[10:-2]
+            po_dict[key] = value
+            if len(trans_note) > 0:
+                po_trans_dict[key] = trans_note
+                trans_note = []
+
+            if len(line_numbers) > 0:
+                po_line_numbers_dict[key] = line_numbers
+                line_numbers = []
         elif line[0:9] == "#~ msgstr":
             if key == "":
                 continue
-
-            value = line[10:-2]
+            value = line[11:-2]
             po_dict[key] = value
 
             if len(trans_note) > 0:
