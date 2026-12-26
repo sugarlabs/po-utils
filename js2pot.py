@@ -210,7 +210,7 @@ def mine_js_files(js_pathname, pot_filename):
             for j in range(len(pot_trans_dict[pot_list[i]])):
                 output.write("%s" % (pot_trans_dict[pot_list[i]][j]))
 
-        output.write('#~msgid "%s"\n#~msgstr ""\n\n' % (pot_list[i]))
+        output.write('#~ msgid "%s"\n#~ msgstr ""\n\n' % (pot_list[i]))
 
     output.close()
 

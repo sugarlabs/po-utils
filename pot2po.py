@@ -89,6 +89,10 @@ def convert_pot_to_po(pot_filename, po_filename, trans_filename):
             key = line[9:-2]
             if key != "":
                 end_of_header = True
+        elif line[0:8] == "#~ msgid":
+            key = line[10:-2]
+            if key != "":
+                end_of_header = True
         elif line[0:6] == "msgstr":
             if key == "":
                 continue
@@ -104,6 +108,9 @@ def convert_pot_to_po(pot_filename, po_filename, trans_filename):
                 po_line_numbers_dict[key] = line_numbers
                 line_numbers = []
         elif line[0:8] == "#~msgstr":
+            if key == "":
+                continue
+        elif line[0:9] == "#~ msgstr":
             if key == "":
                 continue
 
@@ -159,7 +166,7 @@ def convert_pot_to_po(pot_filename, po_filename, trans_filename):
             if phrase in trans_dict:
                 output.write("#. TRANS: %s\n" % (trans_dict[phrase]))
 
-            output.write('#~msgid "%s"\n#~msgstr "%s"\n\n' % (phrase, po_dict[phrase]))
+            output.write('#~ msgid "%s"\n#~ msgstr "%s"\n\n' % (phrase, po_dict[phrase]))
 
     output.close()
 
