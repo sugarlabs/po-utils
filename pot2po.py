@@ -183,7 +183,10 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Update PO files from POT.")
     parser.add_argument("pot", type=str, help="path to pot file")
     parser.add_argument("po", type=str, help="path to po file")
+    parser.add_argument("trans_file", nargs="?", help="optional PO file for trans notes")
     parser.add_argument("--trans", type=str, default="", help="po file to use for trans notes")
     args = parser.parse_args()
 
-    convert_pot_to_po(args.pot, args.po, args.trans)
+    if args.trans_file and args.trans:
+        parser.error("use either the third filename or --trans, not both")
+    convert_pot_to_po(args.pot, args.po, args.trans_file or args.trans)
