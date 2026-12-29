@@ -41,6 +41,49 @@ TOKEN_RE = re.compile(
     r"""|_\(\s*(?:"(?P<double>(?:[^"\\]|\\.)*)"|'(?P<single>(?:[^'\\]|\\.)*)')\s*\)"""
 )
 
+# Escapes that mean the same thing in a JS string and in a PO string.
+PO_ESCAPES = {
+    "n": "\n",
+    "t": "\t",
+    "r": "\r",
+    '"': '"',
+    "\\": "\\",
+}
+
+
+def po_escape(phrase):
+    """Escape a JS string body so it can be written inside a PO msgid.
+
+    A single-quoted JS string escapes apostrophes (\'), but a PO msgid is
+    always double quoted and needs no escaping there, so drop that backslash.
+    """
+    return phrase.replace("\\'", "'").replace('"', '\\"')
+
+
+def po_unescape(text):
+    """Return the message a PO string body stands for.
+
+    pot files store msgids with their PO escapes, so a msgid read back from a
+    POT file has to be unescaped before it can be compared with the strings
+    mined from the JS sources.
+    """
+    out = []
+    index = 0
+    while index < len(text):
+        character = text[index]
+        if character == "\\" and index + 1 < len(text):
+            following = text[index + 1]
+            if following in PO_ESCAPES:
+                out.append(PO_ESCAPES[following])
+            else:
+                out.append(following)
+            index += 2
+            continue
+        out.append(character)
+        index += 1
+    return "".join(out)
+
+
 def mine_path(js_files, root_path):
 
     trans_note = []
@@ -169,15 +212,24 @@ def mine_js_files(js_pathname, pot_filename):
             for j in range(len(js_trans_dict[js_list[i]])):
                 output.write("#. TRANS:%s" % (js_trans_dict[js_list[i]][j]))
 
-        new_phrase = js_list[i].replace('"', '\\"')
+        new_phrase = po_escape(js_list[i])
         if len(new_phrase) > 0:
             output.write('msgid "%s"\nmsgstr ""\n\n' % (new_phrase))
         else:
             output.write("\n")
 
+    # pot_list holds each msgid as it is written in the POT file, escapes and
+    # all, while js_list holds the JS source between the quotes, so both sides
+    # are unescaped before they are compared.
+    mined_phrases = {po_unescape(phrase) for phrase in js_list}
+
     for i in range(len(pot_list)):
-        if pot_list[i] in js_list:
-            continue;
+        # The header is an empty msgid; it is never an obsolete message.
+        if pot_list[i] == "":
+            continue
+
+        if po_unescape(pot_list[i]) in mined_phrases:
+            continue
 
         if pot_list[i] in pot_line_numbers_dict:
             for j in range(len(pot_line_numbers_dict[pot_list[i]])):
