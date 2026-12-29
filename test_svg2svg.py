@@ -21,6 +21,20 @@ class SvgTranslationTests(unittest.TestCase):
                 '<svg><tspan>Uno</tspan><path/><tspan class="x">Dos</tspan><tspan>Keep</tspan></svg>\n',
             )
 
+    def test_reads_escaped_po_entries(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / 'picture.svg'
+            catalog = Path(directory) / 'es.po'
+            source.write_text('<svg><tspan>Say "hi"</tspan></svg>\n', encoding='utf-8')
+            catalog.write_text('msgid "Say \\"hi\\""\nmsgstr "Decir \\"hola\\""\n', encoding='utf-8')
+
+            mine_svg_file(str(source), str(catalog))
+
+            self.assertEqual(
+                (Path(directory) / 'picture_.svg').read_text(encoding='utf-8'),
+                '<svg><tspan>Decir "hola"</tspan></svg>\n',
+            )
+
 
 if __name__ == '__main__':
     unittest.main()
