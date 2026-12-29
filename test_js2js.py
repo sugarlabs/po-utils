@@ -31,5 +31,38 @@ class JsTranslationTests(unittest.TestCase):
             self.assertEqual((root / 'plugins' / 'plugin_.json').read_text(encoding='utf-8'), expected)
 
 
+
+    def test_translates_a_message_whose_po_entry_is_escaped(self):
+        self.assertEqual(
+            translate_line("const x = _('It\\'s');\n", {"It's": 'Es'}),
+            "const x = _('Es');\n",
+        )
+
+    def test_escapes_a_translation_that_holds_the_quote_style(self):
+        self.assertEqual(
+            translate_line("_('a');\n", {'a': "it's"}),
+            "_('it\\'s');\n",
+        )
+        self.assertEqual(
+            translate_line('_("a");\n', {'a': 'say "hi"'}),
+            '_("say \\"hi\\"");\n',
+        )
+
+    def test_reads_escaped_po_entries(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'js').mkdir()
+            (root / 'js' / 'app.js').write_text('x = _(' + "'" + 'Say "hi"' + "'" + ');\n', encoding='utf-8')
+            catalog = root / 'es.po'
+            catalog.write_text('msgid "Say \\"hi\\""\nmsgstr "Decir \\"hola\\""\n', encoding='utf-8')
+
+            mine_js_file(str(root), str(catalog))
+
+            self.assertEqual(
+                (root / 'js' / 'app_.js').read_text(encoding='utf-8'),
+                'x = _(' + "'" + 'Decir "hola"' + "'" + ');\n',
+            )
+
+
 if __name__ == '__main__':
     unittest.main()
