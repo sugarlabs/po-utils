@@ -10,15 +10,52 @@ import os
 import re
 import sys
 
+# A JS string can hold backslash escapes, e.g. _('it\'s fine').
+STRING_RE = re.compile(r"""_\((['"])((?:\\.|(?!\1)[^\\])*?)\1\)""")
+
+
+def po_key(text):
+    """Return the msgid a PO file uses for this JS string.
+
+    PO only escapes double quotes, so an escaped apostrophe in a
+    single-quoted JS string appears unescaped in the catalog.
+    """
+    return text.replace("\\'", "'")
+
+
+def js_text(text, quote):
+    """Return text that can be placed inside a JS string using quote.
+
+    Escapes that are already present are left alone; any bare quote that
+    would end the literal early is escaped.
+    """
+    escaped = []
+    index = 0
+    while index < len(text):
+        character = text[index]
+        if character == '\\' and index + 1 < len(text):
+            escaped.append(text[index:index + 2])
+            index += 2
+            continue
+        if character == quote:
+            escaped.append('\\' + character)
+        else:
+            escaped.append(character)
+        index += 1
+    return ''.join(escaped)
+
 
 def translate_line(line, translations):
     """Translate both quote styles without discarding earlier replacements."""
-    return re.sub(
-        r'''_\((['"])(.*?)\1\)''',
-        lambda match: '_(' + match[1] + translations.get(match[2], match[2])
-        + match[1] + ')',
-        line,
-    )
+    def replace(match):
+        quote = match.group(1)
+        text = match.group(2)
+        phrase = translations.get(po_key(text))
+        if phrase is None:
+            phrase = translations.get(text, text)
+        return '_(' + quote + js_text(phrase, quote) + quote + ')'
+
+    return STRING_RE.sub(replace, line)
 
 
 def mine_js_file(js_pathname, po_filename):
