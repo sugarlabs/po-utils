@@ -1,3 +1,8 @@
+
+import os
+import shutil
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -154,3 +159,85 @@ class EntryCommentTests(unittest.TestCase):
 
         self.assertIn('msgid "First"\nmsgstr "Primero"', output)
         self.assertNotIn("#,", output)
+
+
+class UnsupportedEntryTests(unittest.TestCase):
+    """A plural entry cannot be carried over, so nothing may be written."""
+
+    def write_catalogs(self, pot_text, po_text):
+        folder = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, folder, True)
+        pot = os.path.join(folder, "messages.pot")
+        po = os.path.join(folder, "es.po")
+        with open(pot, "w", encoding="utf-8") as pot_fd:
+            pot_fd.write(pot_text)
+        with open(po, "w", encoding="utf-8") as po_fd:
+            po_fd.write(po_text)
+        return pot, po
+
+    def test_a_plural_in_the_pot_file_is_refused(self):
+        pot, po = self.write_catalogs(
+            POT_HEADER
+            + '#: js/a.js:1\nmsgid "Save"\nmsgstr ""\n'
+            + '#: js/a.js:2\nmsgid "%d file"\nmsgid_plural "%d files"\n'
+            'msgstr[0] ""\nmsgstr[1] ""\n',
+            PO_HEADER,
+        )
+
+        with self.assertRaises(pot2po.UnsupportedEntryError) as raised:
+            pot2po.convert_pot_to_po(pot, po, "")
+
+        self.assertIn(pot, str(raised.exception))
+        self.assertIn("plural", str(raised.exception))
+        self.assertFalse(Path(po + "_").exists())
+
+    def test_a_plural_in_the_po_file_is_refused(self):
+        pot, po = self.write_catalogs(
+            POT_HEADER + '#: js/a.js:1\nmsgid "Save"\nmsgstr ""\n',
+            PO_HEADER
+            + '#: js/a.js:2\nmsgid "%d file"\nmsgid_plural "%d files"\n'
+            'msgstr[0] "archivo"\nmsgstr[1] "archivos"\n',
+        )
+
+        with self.assertRaises(pot2po.UnsupportedEntryError) as raised:
+            pot2po.convert_pot_to_po(pot, po, "")
+
+        self.assertIn(po, str(raised.exception))
+        self.assertFalse(Path(po + "_").exists())
+
+    def test_a_wrapped_entry_is_still_carried_over(self):
+        pot, po = self.write_catalogs(
+            POT_HEADER
+            + '#: js/a.js:1\nmsgid "Save"\nmsgstr ""\n'
+            + '#: js/a.js:2\nmsgid ""\n"A message the extraction tool wrapped "\n'
+            '"over two lines"\nmsgstr ""\n',
+            PO_HEADER,
+        )
+
+        pot2po.convert_pot_to_po(pot, po, "")
+
+        output = Path(po + "_").read_text(encoding="utf-8")
+        self.assertIn('msgid "A message the extraction tool wrapped over two lines"', output)
+
+    def test_the_command_line_exits_non_zero_and_writes_nothing(self):
+        pot, po = self.write_catalogs(
+            POT_HEADER
+            + '#: js/a.js:2\nmsgid "%d file"\nmsgid_plural "%d files"\n'
+            'msgstr[0] ""\nmsgstr[1] ""\n',
+            PO_HEADER,
+        )
+        script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "pot2po.py")
+
+        result = subprocess.run(
+            [sys.executable, script, pot, po],
+            capture_output=True,
+            text=True,
+        )
+
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("plural", result.stderr)
+        self.assertFalse(Path(po + "_").exists())
+
+
+if __name__ == "__main__":
+    unittest.main()
