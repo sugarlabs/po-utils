@@ -32,7 +32,14 @@ for fil_e in dirlist:
             print("Error with %s." % fil_e)
             continue
 
-        final_ini += txt[0] + "\n"
+        section = txt[0]
+        if txt[1] == "en":
+            # convert_po_to_ini() leaves the section header off the
+            # English file, which is fine on its own but makes the
+            # combined file unreadable: every English key would sit
+            # before the first section and no INI parser accepts that.
+            section = "[en]\n" + section
+        final_ini += section + "\n"
         print(fil_e)
 
 if not total:
