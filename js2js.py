@@ -10,15 +10,24 @@ import os
 import re
 import sys
 
+from po_strings import escape, unescape
+
 
 def translate_line(line, translations):
-    """Translate both quote styles without discarding earlier replacements."""
-    return re.sub(
-        r'''_\((['"])(.*?)\1\)''',
-        lambda match: '_(' + match[1] + translations.get(match[2], match[2])
-        + match[1] + ')',
-        line,
-    )
+    """Translate both quote styles without discarding earlier replacements.
+
+    The text between the quotes is JS source and the keys come from a PO
+    file, so both are unescaped before they are compared.  The translation
+    is escaped for the quote style it goes into, so a translation holding
+    that quote does not break the file.
+    """
+    def replace(match):
+        quote = match[1]
+        message = unescape(match[2])
+        translated = translations.get(message, message)
+        return '_(' + quote + escape(translated, quote) + quote + ')'
+
+    return re.sub(r'''_\((['"])(.*?)\1\)''', replace, line)
 
 
 def mine_js_file(js_pathname, po_filename):
@@ -26,9 +35,9 @@ def mine_js_file(js_pathname, po_filename):
     with open(po_filename, encoding='utf-8') as po_fd:
         for line in po_fd:
             if line.startswith('msgid '):
-                key = line[7:-2]
+                key = unescape(line[7:-2])
             elif line.startswith('msgstr ') and line[8:-2]:
-                po_dict[key] = line[8:-2]
+                po_dict[key] = unescape(line[8:-2])
 
     for folder, extension in (('js', '.js'), ('plugins', '.json')):
         paths = glob.glob(os.path.join(js_pathname, folder, '*' + extension))
