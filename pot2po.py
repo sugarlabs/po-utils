@@ -12,6 +12,35 @@ import os
 import re
 import sys
 
+_STRING_KEYWORDS = ("msgid ", "msgstr ", "#~ msgid ", "#~ msgstr ")
+
+
+def join_continuations(lines):
+    """Put multi-line entries back on one line.
+
+    A long msgid or msgstr is written as the keyword, then one or more quoted
+    continuation lines.  The rest of this script reads one line per keyword,
+    so the continuation lines used to be dropped and the translation was lost.
+    """
+    joined = []
+    in_header = True
+    for line in lines:
+        text = line.rstrip("\n")
+        if text.startswith('msgid ') and text[7:-1]:
+            in_header = False
+        if (
+            not in_header
+            and text.startswith('"')
+            and joined
+            and joined[-1].startswith(_STRING_KEYWORDS)
+        ):
+            previous = joined[-1].rstrip("\n")
+            joined[-1] = previous[:-1] + text[1:] + "\n"
+        else:
+            joined.append(line)
+    return joined
+
+
 def convert_pot_to_po(pot_filename, po_filename, trans_filename):
 
     # Read data from the existing POT file
@@ -24,7 +53,7 @@ def convert_pot_to_po(pot_filename, po_filename, trans_filename):
     line_numbers = []
     pot_line_numbers_dict = {}
 
-    for line in pot_fd:
+    for line in join_continuations(pot_fd):
         if line[0:2] == "#:":
             line_numbers.append(line)
         elif line[0:2] == "#.":
@@ -51,7 +80,7 @@ def convert_pot_to_po(pot_filename, po_filename, trans_filename):
 
         trans_dict = {}
 
-        for line in trans_fd:
+        for line in join_continuations(trans_fd):
             if line[0:2] == "#:":
                 continue
             elif line[0:2] == "#.":
@@ -75,7 +104,7 @@ def convert_pot_to_po(pot_filename, po_filename, trans_filename):
 
     end_of_header = False;
 
-    for line in po_fd:
+    for line in join_continuations(po_fd):
         if line[0:2] == "#:":
             line_numbers.append(line)
         elif line[0:2] == "#.":
