@@ -1,4 +1,5 @@
 import os
+import shutil
 import tempfile
 import unittest
 
@@ -28,6 +29,53 @@ _("escaped \\"quote\\"");
         )
         self.assertEqual(js2pot.js_line_numbers_dict["next line"], ["js/a.js:4"])
         self.assertEqual(js2pot.js_trans_dict, {"same line": [" a note\n"]})
+
+
+HEADER = (
+    'msgid ""\n'
+    'msgstr ""\n'
+    '"Content-Type: text/plain; charset=UTF-8\\n"\n'
+    "\n"
+)
+
+
+class PotOutputTest(unittest.TestCase):
+    """The POT js2pot writes has to stay valid for the translation tools."""
+
+    def setUp(self):
+        js2pot.js_list = []
+        js2pot.js_trans_dict = {}
+        js2pot.js_line_numbers_dict = {}
+
+    def mine(self, source, pot_text):
+        folder = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, folder, True)
+        project = os.path.join(folder, "project")
+        os.makedirs(os.path.join(project, "js"))
+        with open(os.path.join(project, "js", "a.js"), "w", encoding="utf-8") as js_fd:
+            js_fd.write(source)
+        pot = os.path.join(folder, "messages.pot")
+        with open(pot, "w", encoding="utf-8") as pot_fd:
+            pot_fd.write(pot_text)
+        js2pot.mine_js_files(project, pot)
+        with open(pot + "_", "r", encoding="utf-8") as out_fd:
+            return out_fd.read()
+
+    def test_escaped_apostrophe_becomes_a_plain_apostrophe(self):
+        output = self.mine("_('it\\'s fine');\n", HEADER)
+        self.assertIn('msgid "it\'s fine"\n', output)
+        self.assertNotIn("\\'", output)
+
+    def test_message_with_a_quote_is_not_also_written_as_obsolete(self):
+        pot = HEADER + '#: js/a.js:1\nmsgid "Say \\"hi\\""\nmsgstr ""\n\n'
+        output = self.mine("_('Say \"hi\"');\n", pot)
+        self.assertEqual(output.count('msgid "Say \\"hi\\""\n'), 1)
+        self.assertNotIn("#~ msgid", output)
+
+    def test_header_is_not_written_as_an_obsolete_message(self):
+        output = self.mine('_("plain message");\n', HEADER)
+        self.assertIn('msgid "plain message"', output)
+        self.assertNotIn('#~ msgid ""', output)
 
 
 if __name__ == "__main__":
