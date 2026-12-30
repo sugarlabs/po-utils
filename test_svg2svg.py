@@ -109,5 +109,24 @@ class SvgXmlEdgeCases(unittest.TestCase):
             self.assertEqual(output.read_text(encoding='utf-8'), 'existing output')
 
 
+class SvgPoEscapes(unittest.TestCase):
+    def test_reads_escaped_po_entries(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / 'picture.svg'
+            catalog = Path(directory) / 'es.po'
+            source.write_text('<svg><tspan>Say "hi"</tspan></svg>\n', encoding='utf-8')
+            catalog.write_text('msgid "Say \\"hi\\""\nmsgstr "Decir \\"hola\\""\n', encoding='utf-8')
+
+            mine_svg_file(str(source), str(catalog))
+
+            result = Path(directory) / 'picture_.svg'
+            self.assertEqual(
+                minidom.parseString(result.read_text(encoding='utf-8'))
+                .getElementsByTagName('tspan')[0].firstChild.data,
+                'Decir "hola"',
+            )
+
+
 if __name__ == '__main__':
+
     unittest.main()
