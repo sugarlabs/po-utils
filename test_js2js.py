@@ -13,6 +13,24 @@ class JsTranslationTests(unittest.TestCase):
             "const x = _('Hola') + _(\"Adios\");\n",
         )
 
+    def test_apostrophe_in_translation_is_escaped(self):
+        self.assertEqual(
+            translate_line("_('Open file');", {'Open file': "Apri l'file"}),
+            "_('Apri l\\'file');",
+        )
+
+    def test_escaped_apostrophe_matches_po_msgid(self):
+        self.assertEqual(
+            translate_line("_('it\\'s fine');", {"it's fine": 'Va bene'}),
+            "_('Va bene');",
+        )
+
+    def test_quote_in_translation_is_escaped(self):
+        self.assertEqual(
+            translate_line('_("Say \\"hi\\"");', {'Say \\"hi\\"': 'Di "ciao"'}),
+            '_("Di \\"ciao\\"");',
+        )
+
     def test_js_and_json_output(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -29,6 +47,22 @@ class JsTranslationTests(unittest.TestCase):
             expected = "_('Hola') + _(\"Adios\")\n"
             self.assertEqual((root / 'js' / 'app_.js').read_text(encoding='utf-8'), expected)
             self.assertEqual((root / 'plugins' / 'plugin_.json').read_text(encoding='utf-8'), expected)
+
+    def test_po_file_with_apostrophe_stays_valid_js(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'js').mkdir()
+            (root / 'plugins').mkdir()
+            (root / 'js' / 'app.js').write_text("_('Open file')\n", encoding='utf-8')
+            catalog = root / 'it.po'
+            catalog.write_text('msgid "Open file"\nmsgstr "Apri l\'file"\n', encoding='utf-8')
+
+            mine_js_file(str(root), str(catalog))
+
+            self.assertEqual(
+                (root / 'js' / 'app_.js').read_text(encoding='utf-8'),
+                "_('Apri l\\'file')\n",
+            )
 
 
 

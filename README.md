@@ -1,7 +1,7 @@
 # po-utils
 Some utils I use to manage PO files for my JavaScript apps
 
-js2pot.py scrapes strings from the js/ and plugins/ subdirectorys to
+js2pot.py scrapes strings from the js/ and plugins/ subdirectories to
 update the project POT file.  Usage is:
 
 <pre>
@@ -31,7 +31,7 @@ python po2po.py SourcePOFilePath TargetPOFilePath [-i, --ignorecase]
 </pre>
 
 The SourcePOFile is a PO file that contains potentially useful
-strings. The TagetPOFile is the PO file in need of additional
+strings. The TargetPOFile is the PO file in need of additional
 translations. Note that the result is placed in a third file, tmp.po
 
 If the --ignorecase argument is given, the case of the msgid in Source
@@ -49,13 +49,21 @@ file. Usage is:
 python svg2svg.py SourceSVGFilePath SourcePOFilePath
 </pre>
 
-Output is an SVG file will a _ inserted at the end of the filename.
+Output is an SVG file with a _ inserted at the end of the filename.
 
-js2js.py will translate any strings in an JS file based on a PO
+js2js.py will translate any strings in a JS file based on a PO
 file. Usage is:
 
 <pre>
 python js2js.py repoFilePath SourcePOFilePath
 </pre>
 
-Output is an JS or JSON file will a _ inserted at the end of the filename.
+Output is a JS or JSON file with a _ inserted at the end of the filename.
+
+## Testing
+
+From the repository root, run:
+
+```bash
+python3 -m unittest discover
+```
