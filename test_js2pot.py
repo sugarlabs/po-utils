@@ -72,6 +72,12 @@ class PotOutputTest(unittest.TestCase):
         self.assertEqual(output.count('msgid "Say \\"hi\\""\n'), 1)
         self.assertNotIn("#~ msgid", output)
 
+    def test_a_double_quoted_message_is_written_with_one_escape(self):
+        output = self.mine('_("Say \\"hi\\"");\n', HEADER)
+        self.assertIn('msgid "Say \\"hi\\""\n', output)
+        self.assertNotIn('\\\\"', output)
+        self.assertNotIn("#~ msgid", output)
+
     def test_header_is_not_written_as_an_obsolete_message(self):
         output = self.mine('_("plain message");\n', HEADER)
         self.assertIn('msgid "plain message"', output)

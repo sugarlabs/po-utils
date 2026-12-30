@@ -51,13 +51,16 @@ PO_ESCAPES = {
 }
 
 
-def po_escape(phrase):
-    """Escape a JS string body so it can be written inside a PO msgid.
+def po_escape(message):
+    """Escape a message so it can be written inside a PO msgid.
 
-    A single-quoted JS string escapes apostrophes (\'), but a PO msgid is
-    always double quoted and needs no escaping there, so drop that backslash.
+    ``message`` is the text the JS string stands for, not the JS source of it,
+    so a quote is escaped exactly once and the backslashes the source needed
+    are already gone.
     """
-    return phrase.replace("\\'", "'").replace('"', '\\"')
+    escaped = message.replace("\\", "\\\\")
+    escaped = escaped.replace('"', '\\"')
+    return escaped.replace("\n", "\\n").replace("\t", "\\t").replace("\r", "\\r")
 
 
 def po_unescape(text):
@@ -212,7 +215,7 @@ def mine_js_files(js_pathname, pot_filename):
             for j in range(len(js_trans_dict[js_list[i]])):
                 output.write("#. TRANS:%s" % (js_trans_dict[js_list[i]][j]))
 
-        new_phrase = po_escape(js_list[i])
+        new_phrase = po_escape(po_unescape(js_list[i]))
         if len(new_phrase) > 0:
             output.write('msgid "%s"\nmsgstr ""\n\n' % (new_phrase))
         else:
