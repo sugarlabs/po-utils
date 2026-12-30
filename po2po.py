@@ -31,13 +31,15 @@ def mine_from_po_to_po(oldfilename, newfilename, ignore_case):
                 olddict[key] = value;
 
     newdict = {}
-    for line in newfd:
+    lines = newfd.readlines()
+    for i, line in enumerate(lines):
         msgstr_flag = False
         if line[0:5] == 'msgid':
             key = line[7:-2]
         if line[0:6] == 'msgstr':
             value = line[8:-2]
-            msgstr_flag = True
+            continued = i + 1 < len(lines) and lines[i + 1].startswith('"')
+            msgstr_flag = not continued
 
         if ignore_case:
             if msgstr_flag and value == '' and  key.lower() in olddict:
