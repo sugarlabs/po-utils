@@ -2,7 +2,23 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import pot2po
 from pot2po import convert_pot_to_po
+
+POT_HEADER = (
+    'msgid ""\n'
+    'msgstr ""\n'
+    '"Content-Type: text/plain; charset=UTF-8\\n"\n'
+    "\n"
+)
+
+PO_HEADER = (
+    'msgid ""\n'
+    'msgstr ""\n'
+    '"Content-Type: text/plain; charset=UTF-8\\n"\n'
+    '"Language: es\\n"\n'
+    "\n"
+)
 
 
 class PotToPoTests(unittest.TestCase):
@@ -67,3 +83,74 @@ class ReferenceLinesTests(unittest.TestCase):
             output = (root / "es.po_").read_text(encoding="utf-8")
             self.assertEqual(output.count("#: src/a.js:1"), 1, output)
             self.assertIn('msgid "Save"\nmsgstr "Guardar"', output)
+
+
+class EntryCommentTests(unittest.TestCase):
+    """Translator comments and review flags stay with the entry they describe."""
+
+    def convert(self, pot_text, po_text):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            pot = root / "messages.pot"
+            po = root / "es.po"
+            pot.write_text(pot_text, encoding="utf-8")
+            po.write_text(po_text, encoding="utf-8")
+
+            convert_pot_to_po(str(pot), str(po), "")
+
+            return (root / "es.po_").read_text(encoding="utf-8")
+
+    def test_keeps_a_translator_comment_and_its_flags_on_the_entry(self):
+        pot = (
+            POT_HEADER
+            + '#: js/a.js:1\nmsgid "First"\nmsgstr ""\n\n'
+            + '#: js/b.js:2\nmsgid "Second"\nmsgstr ""\n'
+        )
+        po = (
+            PO_HEADER
+            + '#: js/a.js:1\nmsgid "First"\nmsgstr "Primero"\n\n'
+            + '# nota del traductor\n'
+            + '#, fuzzy\n'
+            + '#| msgid "Second old"\n'
+            + '#: js/b.js:2\nmsgid "Second"\nmsgstr "Segundo"\n'
+        )
+
+        output = self.convert(pot, po)
+
+        self.assertIn(
+            '# nota del traductor\n'
+            '#, fuzzy\n'
+            '#| msgid "Second old"\n'
+            'msgid "Second"\n'
+            'msgstr "Segundo"',
+            output,
+        )
+
+    def test_a_comment_stays_with_its_own_entry(self):
+        pot = (
+            POT_HEADER
+            + '#: js/a.js:1\nmsgid "First"\nmsgstr ""\n\n'
+            + '#: js/b.js:2\nmsgid "Second"\nmsgstr ""\n'
+        )
+        po = (
+            PO_HEADER
+            + '#: js/a.js:1\nmsgid "First"\nmsgstr "Primero"\n\n'
+            + '# nota del traductor\n'
+            + '#: js/b.js:2\nmsgid "Second"\nmsgstr "Segundo"\n'
+        )
+
+        output = self.convert(pot, po)
+
+        self.assertEqual(output.count("# nota del traductor"), 1)
+        first = output.index('msgid "First"')
+        comment = output.index("# nota del traductor")
+        self.assertGreater(comment, first, output)
+
+    def test_a_translated_entry_without_comments_gains_none(self):
+        pot = POT_HEADER + '#: js/a.js:1\nmsgid "First"\nmsgstr ""\n'
+        po = PO_HEADER + '#: js/a.js:1\nmsgid "First"\nmsgstr "Primero"\n'
+
+        output = self.convert(pot, po)
+
+        self.assertIn('msgid "First"\nmsgstr "Primero"', output)
+        self.assertNotIn("#,", output)
