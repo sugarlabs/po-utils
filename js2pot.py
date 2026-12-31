@@ -34,6 +34,13 @@ js_trans_dict = {}  # //.TRANS:
 js_line_numbers = []
 js_line_numbers_dict = {}
 
+# A call written with a template literal cannot be translated: the template is
+# interpolated before _() sees it, so no POT entry could ever match at runtime.
+# The calls are reported so an author learns the message was skipped.
+TEMPLATE_RE = re.compile(r"""_\(\s*`""")
+
+js_template_warnings = []
+
 # The string can be on the line after _( so match on the whole file, not
 # line by line.
 TOKEN_RE = re.compile(
@@ -94,6 +101,12 @@ def mine_path(js_files, root_path):
         basename = os.path.basename(path)
         with open(path, "r", encoding="utf-8") as js_fd:
             content = js_fd.read()
+
+        for match in TEMPLATE_RE.finditer(content):
+            count = content.count("\n", 0, match.start()) + 1
+            line_number = "%s/%s:%d" % (root_path, basename, count)
+            if not line_number in js_template_warnings:
+                js_template_warnings.append(line_number)
 
         for match in TOKEN_RE.finditer(content):
             if match["note"] is not None:
@@ -204,6 +217,14 @@ def mine_js_files(js_pathname, pot_filename):
     print(rtp_files)
     mine_path(rtp_files, "plugins")
 
+    for line_number in js_template_warnings:
+        print(
+            "js2pot: %s: _() is called with a template literal, so the message "
+            "is skipped and cannot be translated; write it as a plain string "
+            "with %%s and .replace" % line_number,
+            file=sys.stderr,
+        )
+
     output = open(pot_filename + "_", "w", encoding="utf-8")
     output.write(pot_header)
     
@@ -247,7 +268,12 @@ def mine_js_files(js_pathname, pot_filename):
     output.close()
 
 if __name__ == "__main__":
-    if len(sys.argv) != 3:
-        print("usage is: python js2pot project_path pot_path")
+    arguments = sys.argv[1:]
+    strict = "--strict" in arguments
+    arguments = [argument for argument in arguments if argument != "--strict"]
+    if len(arguments) != 2:
+        print("usage is: python js2pot [--strict] project_path pot_path")
     else:
-        ini = mine_js_files(sys.argv[1], sys.argv[2])
+        ini = mine_js_files(arguments[0], arguments[1])
+        if strict and len(js_template_warnings) > 0:
+            sys.exit(1)

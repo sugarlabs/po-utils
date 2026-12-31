@@ -1,5 +1,7 @@
 import os
 import shutil
+import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -86,3 +88,66 @@ class PotOutputTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TemplateLiteralTest(unittest.TestCase):
+    """A _() call written with a template literal is skipped, so it is reported."""
+
+    def setUp(self):
+        js2pot.js_list = []
+        js2pot.js_trans_dict = {}
+        js2pot.js_line_numbers_dict = {}
+        js2pot.js_template_warnings = []
+
+    def write_project(self, folder, source):
+        js_folder = os.path.join(folder, "js")
+        os.makedirs(js_folder)
+        with open(os.path.join(js_folder, "a.js"), "w", encoding="utf-8") as js_fd:
+            js_fd.write(source)
+        pot_path = os.path.join(folder, "in.pot")
+        with open(pot_path, "w", encoding="utf-8") as pot_fd:
+            pot_fd.write(HEADER)
+        return pot_path
+
+    def test_a_template_literal_call_is_reported_with_its_line(self):
+        source = 'this.textMsg(_("plain"), 1);\nthis.textMsg(_(`Hi ${name}`), 1);\n'
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "a.js")
+            with open(path, "w", encoding="utf-8") as js_fd:
+                js_fd.write(source)
+            js2pot.mine_path([path], "js")
+
+        # The plain string is still mined; the template call is reported.
+        self.assertEqual(js2pot.js_list, ["plain"])
+        self.assertEqual(js2pot.js_template_warnings, ["js/a.js:2"])
+
+    def test_a_plain_string_is_not_reported(self):
+        source = 'this.textMsg(_("plain"), 1);\n'
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "a.js")
+            with open(path, "w", encoding="utf-8") as js_fd:
+                js_fd.write(source)
+            js2pot.mine_path([path], "js")
+
+        self.assertEqual(js2pot.js_template_warnings, [])
+
+    def test_strict_mode_exits_non_zero_when_a_call_is_skipped(self):
+        source = "this.textMsg(_(`Hi ${name}`), 1);\n"
+        with tempfile.TemporaryDirectory() as folder:
+            pot_path = self.write_project(folder, source)
+            strict = subprocess.run(
+                [sys.executable, "js2pot.py", "--strict", folder, pot_path],
+                capture_output=True,
+                text=True,
+            )
+            lenient = subprocess.run(
+                [sys.executable, "js2pot.py", folder, pot_path],
+                capture_output=True,
+                text=True,
+            )
+
+        self.assertEqual(strict.returncode, 1)
+        self.assertIn("js/a.js:1", strict.stderr)
+        self.assertIn("template literal", strict.stderr)
+        self.assertEqual(lenient.returncode, 0)
+        self.assertIn("js/a.js:1", lenient.stderr)
