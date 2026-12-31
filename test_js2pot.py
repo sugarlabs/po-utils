@@ -1,3 +1,5 @@
+import contextlib
+import io
 import os
 import shutil
 import tempfile
@@ -37,6 +39,26 @@ HEADER = (
     '"Content-Type: text/plain; charset=UTF-8\\n"\n'
     "\n"
 )
+
+
+class TemplateLiteralTest(unittest.TestCase):
+    def test_template_literal_call_is_reported_not_dropped(self):
+        js2pot.js_list = []
+        js2pot.js_trans_dict = {}
+        js2pot.js_line_numbers_dict = {}
+        source = 'this.textMsg(_(`Hello ${name}, mode restored.`), 3000);\n_("plain message");\n'
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "a.js")
+            with open(path, "w", encoding="utf-8") as js_fd:
+                js_fd.write(source)
+            stderr = io.StringIO()
+            with contextlib.redirect_stderr(stderr):
+                js2pot.mine_path([path], "js")
+
+        self.assertEqual(js2pot.js_list, ["plain message"])
+        message = stderr.getvalue()
+        self.assertIn("js/a.js:1", message)
+        self.assertIn("template literal", message)
 
 
 class PotOutputTest(unittest.TestCase):
