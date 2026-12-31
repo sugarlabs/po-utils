@@ -92,3 +92,27 @@ class PotToPoTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ReferenceLinesTests(unittest.TestCase):
+    """A reference belongs to the entry under it, not to the header."""
+
+    def test_first_entry_does_not_repeat_its_reference(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            pot = root / "messages.pot"
+            po = root / "es.po"
+            pot.write_text(
+                POT_HEADER + '#: src/a.js:1\nmsgid "Save"\nmsgstr ""\n',
+                encoding="utf-8",
+            )
+            po.write_text(
+                PO_HEADER + '#: src/a.js:1\nmsgid "Save"\nmsgstr "Guardar"\n',
+                encoding="utf-8",
+            )
+
+            pot2po.convert_pot_to_po(str(pot), str(po), "")
+
+            output = (root / "es.po_").read_text(encoding="utf-8")
+            self.assertEqual(output.count("#: src/a.js:1"), 1, output)
+            self.assertIn('msgid "Save"\nmsgstr "Guardar"', output)
