@@ -102,6 +102,12 @@ def convert_pot_to_po(pot_filename, po_filename, trans_filename):
     line_numbers = []
     po_line_numbers_dict = {}
 
+    # Translator comments, flags and previous msgids belong to the entry under
+    # them.  They used to be dropped, so a fuzzy translation came back as final
+    # and the translator's note was lost.
+    po_comment_dict = {}
+    entry_comments = []
+
     end_of_header = False;
     header_started = False
     key = ""
@@ -113,6 +119,13 @@ def convert_pot_to_po(pot_filename, po_filename, trans_filename):
             if header_started:
                 end_of_header = True
                 trans_note.append(line)
+            else:
+                po_header += line
+        elif line[0:1] == "#" and line[0:2] not in ("#:", "#.") and not line.startswith("#~"):
+            # A translator comment, a flag such as "#, fuzzy", or a previous
+            # msgid ("#| msgid ...") for the entry that follows.
+            if header_started:
+                entry_comments.append(line)
         elif line[0:5] == "msgid":
             key = line[7:-2]
             if key != "":
@@ -128,6 +141,7 @@ def convert_pot_to_po(pot_filename, po_filename, trans_filename):
         elif line[0:6] == "msgstr":
             if key == "":
                 header_started = True
+                entry_comments = []
                 continue
 
             value = line[8:-2]
@@ -140,6 +154,10 @@ def convert_pot_to_po(pot_filename, po_filename, trans_filename):
             if len(line_numbers) > 0:
                 po_line_numbers_dict[key] = line_numbers
                 line_numbers = []
+
+            if len(entry_comments) > 0:
+                po_comment_dict[key] = entry_comments
+                entry_comments = []
         elif line[0:8] == "#~msgstr":
             if key == "":
                 continue
@@ -195,6 +213,10 @@ def convert_pot_to_po(pot_filename, po_filename, trans_filename):
         if pot_list[i] in trans_dict:
             output.write("#. TRANS: %s\n" % (trans_dict[pot_list[i]]))
 
+        if pot_list[i] in po_comment_dict:
+            for j in range(len(po_comment_dict[pot_list[i]])):
+                output.write("%s" % (po_comment_dict[pot_list[i]][j]))
+
         if pot_list[i] in po_dict:
             output.write('msgid "%s"\nmsgstr "%s"\n\n' % (pot_list[i], po_dict[pot_list[i]]))
         else:
@@ -212,6 +234,10 @@ def convert_pot_to_po(pot_filename, po_filename, trans_filename):
 
             if phrase in trans_dict:
                 output.write("#. TRANS: %s\n" % (trans_dict[phrase]))
+
+            if phrase in po_comment_dict:
+                for j in range(len(po_comment_dict[phrase])):
+                    output.write("%s" % (po_comment_dict[phrase][j]))
 
             output.write('#~ msgid "%s"\n#~ msgstr "%s"\n\n' % (phrase, po_dict[phrase]))
 
