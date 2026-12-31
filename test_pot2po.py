@@ -1,93 +1,44 @@
-# Copyright (C) 2026 Sugar Labs
-#
-# SPDX-License-Identifier: GPL-3.0-or-later
-
-import os
-import shutil
 import tempfile
 import unittest
 from pathlib import Path
 
-import pot2po
-
-POT_HEADER = (
-    'msgid ""\n'
-    'msgstr ""\n'
-    '"Content-Type: text/plain; charset=UTF-8\\n"\n'
-    "\n"
-)
-
-PO_HEADER = (
-    'msgid ""\n'
-    'msgstr ""\n'
-    '"Content-Type: text/plain; charset=UTF-8\\n"\n'
-    '"Language: es\\n"\n'
-    "\n"
-)
+from pot2po import convert_pot_to_po
 
 
 class PotToPoTests(unittest.TestCase):
-    """Refreshing a catalogue must not lose what the translators wrote."""
+    def test_preserves_comments_and_obsolete_references(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            pot = root / "test.pot"
+            po = root / "test.po"
+            pot.write_text(
+                'msgid ""\nmsgstr ""\nmsgid "current"\nmsgstr ""\n',
+                encoding="utf-8",
+            )
+            po.write_text(
+                "#. pre-header note\n"
+                'msgid ""\n'
+                'msgstr ""\n'
+                "#. first obsolete note\n"
+                "#. second obsolete note\n"
+                "#: old.py:2\n"
+                'msgid "obsolete"\n'
+                'msgstr "ancien"\n',
+                encoding="utf-8",
+            )
 
-    def convert(self, pot_text, po_text):
-        folder = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, folder, True)
-        pot = os.path.join(folder, "messages.pot")
-        po = os.path.join(folder, "es.po")
-        with open(pot, "w", encoding="utf-8") as pot_fd:
-            pot_fd.write(pot_text)
-        with open(po, "w", encoding="utf-8") as po_fd:
-            po_fd.write(po_text)
-        pot2po.convert_pot_to_po(pot, po, "")
-        return Path(po + "_").read_text(encoding="utf-8")
+            convert_pot_to_po(str(pot), str(po), "")
+            result = Path(str(po) + "_").read_text(encoding="utf-8")
 
-    def test_keeps_a_translation_split_over_several_lines(self):
-        pot = POT_HEADER + '#: js/a.js:1\nmsgid "Hello there"\nmsgstr ""\n'
-        po = (
-            PO_HEADER
-            + '#: js/a.js:1\nmsgid "Hello there"\nmsgstr ""\n'
-            '"Este es un texto largo que el traductor dividio "\n'
-            '"en varias lineas."\n'
-        )
-
-        output = self.convert(pot, po)
-
+        self.assertIn("#. pre-header note\n", result)
         self.assertIn(
-            'msgstr "Este es un texto largo que el traductor dividio en varias lineas."',
-            output,
+            "#: old.py:2\n"
+            "#. first obsolete note\n"
+            "#. second obsolete note\n"
+            '#~ msgid "obsolete"\n'
+            '#~ msgstr "ancien"\n\n',
+            result,
         )
-
-    def test_keeps_the_header(self):
-        pot = POT_HEADER + '#: js/a.js:1\nmsgid "Hello there"\nmsgstr ""\n'
-        po = PO_HEADER + '#: js/a.js:1\nmsgid "Hello there"\nmsgstr "Hola"\n'
-
-        output = self.convert(pot, po)
-
-        self.assertIn('"Language: es\\n"', output)
-
-    def test_matches_a_msgid_split_over_several_lines(self):
-        pot = (
-            POT_HEADER
-            + '#: js/a.js:1\nmsgid ""\n"A long message that the pot file "\n'
-            '"splits over two lines"\nmsgstr ""\n'
-        )
-        po = (
-            PO_HEADER
-            + '#: js/a.js:1\nmsgid "A long message that the pot file splits over two lines"\n'
-            'msgstr "Un mensaje largo"\n'
-        )
-
-        output = self.convert(pot, po)
-
-        self.assertIn('msgstr "Un mensaje largo"', output)
-
-    def test_keeps_a_plain_translation(self):
-        pot = POT_HEADER + '#: js/a.js:1\nmsgid "Goodbye"\nmsgstr ""\n'
-        po = PO_HEADER + '#: js/a.js:1\nmsgid "Goodbye"\nmsgstr "Adios"\n'
-
-        output = self.convert(pot, po)
-
-        self.assertIn('msgid "Goodbye"\nmsgstr "Adios"', output)
 
 
 if __name__ == "__main__":

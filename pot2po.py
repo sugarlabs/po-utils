@@ -103,13 +103,16 @@ def convert_pot_to_po(pot_filename, po_filename, trans_filename):
     po_line_numbers_dict = {}
 
     end_of_header = False;
+    header_started = False
+    key = ""
 
     for line in join_continuations(po_fd):
         if line[0:2] == "#:":
             line_numbers.append(line)
         elif line[0:2] == "#.":
-            end_of_header = True
-            trans_note = line
+            if header_started:
+                end_of_header = True
+                trans_note.append(line)
         elif line[0:5] == "msgid":
             key = line[7:-2]
             if key != "":
@@ -124,6 +127,7 @@ def convert_pot_to_po(pot_filename, po_filename, trans_filename):
                 end_of_header = True
         elif line[0:6] == "msgstr":
             if key == "":
+                header_started = True
                 continue
 
             value = line[8:-2]
@@ -200,11 +204,11 @@ def convert_pot_to_po(pot_filename, po_filename, trans_filename):
         if not phrase in pot_list:
             if phrase in po_line_numbers_dict:
                 for j in range(len(po_line_numbers_dict[phrase])):
-                    output.write("%s\n" % (po_line_numbers_dict[phrase][j]))
+                    output.write("%s" % (po_line_numbers_dict[phrase][j]))
 
-            if phrase in pot_trans_dict:
-                for j in range(len(pot_trans_dict[phrase])):
-                    output.write("%s" % (pot_trans_dict[phrase][j]))
+            if phrase in po_trans_dict:
+                for j in range(len(po_trans_dict[phrase])):
+                    output.write("%s" % (po_trans_dict[phrase][j]))
 
             if phrase in trans_dict:
                 output.write("#. TRANS: %s\n" % (trans_dict[phrase]))
