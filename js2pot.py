@@ -42,6 +42,13 @@ TOKEN_RE = re.compile(
 )
 
 # Escapes that mean the same thing in a JS string and in a PO string.
+# A _() call written with a template literal is interpolated before the lookup
+# runs, so it can never match a POT entry, and the string is not a literal the
+# miner can read. Report each one instead of dropping it silently, so the author
+# finds out that the message cannot be translated.
+TEMPLATE_RE = re.compile(r"""_\(\s*`""")
+
+
 PO_ESCAPES = {
     "n": "\n",
     "t": "\t",
@@ -118,6 +125,14 @@ def mine_path(js_files, root_path):
                 else:
                     js_trans_dict[phrase] = trans_note
                 trans_note = []
+
+        for match in TEMPLATE_RE.finditer(content):
+            line = content.count("\n", 0, match.start()) + 1
+            sys.stderr.write(
+                "js2pot: %s/%s:%d: _() is called with a template literal, so this "
+                "message is not extracted and cannot be translated\n"
+                % (root_path, basename, line)
+            )
 
 
 def mine_js_files(js_pathname, pot_filename):
