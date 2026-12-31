@@ -15,12 +15,12 @@ project POT file.  Usage is:
 python pot2po.py ProjectPOTPath POFilePath
 </pre>
 
-There is an optional 3rd argument that can be used to specify a second
-PO file from which to extract TRANS messages.  For example, if you
+The optional `--trans` option specifies a second PO file from which to
+extract TRANS messages.  For example, if you
 wanted to add Spanish hints to the Aymara PO file:
 
 <pre>
-python pot2po.py MusicBlocks/po/MusicBlocks.pot MusicBlocks/po/ayc.po MusicBlocks/po/es.po
+python pot2po.py MusicBlocks/po/MusicBlocks.pot MusicBlocks/po/ayc.po --trans MusicBlocks/po/es.po
 </pre>
 
 po2po.py will mine a PO file for msgstrs that are missing in a second
