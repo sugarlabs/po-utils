@@ -162,7 +162,13 @@ def convert_pot_to_po(pot_filename, po_filename, trans_filename):
                 po_line_numbers_dict[key] = line_numbers
                 line_numbers = []
 
-        if not (end_of_header or line[0:5] == "msgid"):
+        # References and extracted comments belong to the entry below them,
+        # not to the header: they are collected above and written out again
+        # with that entry, so copying them here duplicates them.
+        if (
+            not (end_of_header or line[0:5] == "msgid")
+            and line[0:2] not in ("#:", "#.")
+        ):
             po_header += line
 
     po_fd.close()
