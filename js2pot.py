@@ -27,7 +27,7 @@ import re
 import sys
 import glob
 
-from po_strings import JS_FOLDERS
+from po_strings import find_files
 
 js_list = []
 
@@ -177,10 +177,11 @@ def mine_js_files(js_pathname, pot_filename):
         if not end_of_header:
             pot_header += line
     
-    for folder in JS_FOLDERS:
-        js_files = glob.glob(os.path.join(js_pathname, folder, "*js"))
-        print(js_files)
-        mine_path(js_files, folder)
+    js_files = find_files(js_pathname, ".js")
+    print(js_files)
+    for path in js_files:
+        folder = os.path.relpath(os.path.dirname(path), js_pathname)
+        mine_path([path], folder.replace(os.sep, "/"))
 
     rtp_files = glob.glob(os.path.join(js_pathname, "plugins", "*rtp"))
     print(rtp_files)

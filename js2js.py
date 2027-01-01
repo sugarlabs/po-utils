@@ -10,7 +10,7 @@ import os
 import re
 import sys
 
-from po_strings import JS_FOLDERS, read_po
+from po_strings import find_files, read_po
 
 # A JS string can hold backslash escapes, e.g. _('it\'s fine').
 # The string can be on the line after _(, and be followed by a trailing comma.
@@ -67,10 +67,9 @@ def translate(source, translations):
 def mine_js_file(js_pathname, po_filename):
     translations = read_po(po_filename)
 
-    sources = [(folder, '.js') for folder in JS_FOLDERS]
-    sources.append(('plugins', '.json'))
-    for folder, extension in sources:
-        paths = glob.glob(os.path.join(js_pathname, folder, '*' + extension))
+    plugins = glob.glob(os.path.join(js_pathname, 'plugins', '*.json'))
+    for extension, paths in (('.js', find_files(js_pathname, '.js')),
+                             ('.json', plugins)):
         print(paths)
         for path in paths:
             output_path = path[:-len(extension)] + '_' + extension
