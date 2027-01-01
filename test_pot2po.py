@@ -90,6 +90,56 @@ class ReferenceLinesTests(unittest.TestCase):
             self.assertIn('msgid "Save"\nmsgstr "Guardar"', output)
 
 
+class HeaderCommentTests(unittest.TestCase):
+    """Comments about the file stay above the header, and only there."""
+
+    COMMENTS = "# Spanish translation for Music Blocks\n# Ana Ruiz, 2026\n#, fuzzy\n"
+    POT = (
+        POT_HEADER
+        + '#: js/a.js:1\nmsgid "First"\nmsgstr ""\n\n'
+        + '#: js/b.js:2\nmsgid "Second"\nmsgstr ""\n\n'
+    )
+    ENTRIES = (
+        '#: js/a.js:1\nmsgid "First"\nmsgstr "Primero"\n\n'
+        '#: js/b.js:2\nmsgid "Second"\nmsgstr "Segundo"\n\n'
+    )
+
+    def refresh(self, po_text):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            pot = root / "messages.pot"
+            po = root / "es.po"
+            pot.write_text(self.POT, encoding="utf-8")
+            po.write_text(po_text, encoding="utf-8")
+
+            convert_pot_to_po(str(pot), str(po), "")
+
+            return (root / "es.po_").read_text(encoding="utf-8")
+
+    def test_refreshing_keeps_the_comments_above_the_header(self):
+        po = self.COMMENTS + PO_HEADER + self.ENTRIES
+
+        once = self.refresh(po)
+
+        self.assertEqual(once, po)
+        self.assertEqual(self.refresh(once), po)
+
+    def test_comments_left_inside_the_header_are_moved_back_up(self):
+        start = 'msgid ""\nmsgstr ""\n'
+        po = start + self.COMMENTS + PO_HEADER[len(start):] + self.ENTRIES
+
+        self.assertEqual(self.refresh(po), self.COMMENTS + PO_HEADER + self.ENTRIES)
+
+    def test_a_comment_on_the_first_entry_is_not_copied_to_the_header(self):
+        po = PO_HEADER + "# nota del traductor\n#, fuzzy\n" + self.ENTRIES
+
+        output = self.refresh(po)
+
+        self.assertTrue(output.startswith(PO_HEADER), output)
+        self.assertEqual(output.count("# nota del traductor"), 1, output)
+        self.assertIn('# nota del traductor\n#, fuzzy\nmsgid "First"\n', output)
+
+
 class EntryCommentTests(unittest.TestCase):
     """Translator comments and review flags stay with the entry they describe."""
 
