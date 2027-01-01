@@ -10,10 +10,14 @@ import os
 import re
 import sys
 
-from po_strings import read_po
+from po_strings import find_files, read_po
 
 # A JS string can hold backslash escapes, e.g. _('it\'s fine').
-STRING_RE = re.compile(r"""_\((['"])((?:\\.|(?!\1)[^\\])*?)\1\)""")
+# The string can be on the line after _(, and be followed by a trailing comma.
+STRING_RE = re.compile(
+    r"""(?P<start>_\(\s*)(?P<quote>['"])(?P<text>(?:\\.|(?!(?P=quote))[^\\\n])*?)"""
+    r"""(?P=quote)(?P<end>\s*,?\s*\))"""
+)
 
 
 def po_key(text):
@@ -47,31 +51,31 @@ def js_text(text, quote):
     return ''.join(escaped)
 
 
-def translate_line(line, translations):
+def translate(source, translations):
     """Translate both quote styles without discarding earlier replacements."""
     def replace(match):
-        quote = match.group(1)
-        text = match.group(2)
+        quote = match['quote']
+        text = match['text']
         phrase = translations.get(po_key(text))
         if phrase is None:
             phrase = translations.get(text, text)
-        return '_(' + quote + js_text(phrase, quote) + quote + ')'
+        return match['start'] + quote + js_text(phrase, quote) + quote + match['end']
 
-    return STRING_RE.sub(replace, line)
+    return STRING_RE.sub(replace, source)
 
 
 def mine_js_file(js_pathname, po_filename):
     translations = read_po(po_filename)
 
-    for folder, extension in (('js', '.js'), ('plugins', '.json')):
-        paths = glob.glob(os.path.join(js_pathname, folder, '*' + extension))
+    plugins = glob.glob(os.path.join(js_pathname, 'plugins', '*.json'))
+    for extension, paths in (('.js', find_files(js_pathname, '.js')),
+                             ('.json', plugins)):
         print(paths)
         for path in paths:
             output_path = path[:-len(extension)] + '_' + extension
             with open(path, encoding='utf-8') as source:
                 with open(output_path, 'w', encoding='utf-8') as output:
-                    for line in source:
-                        output.write(translate_line(line, translations))
+                    output.write(translate(source.read(), translations))
 
 
 if __name__ == '__main__':

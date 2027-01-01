@@ -6,6 +6,11 @@
 
 # Read the strings of a PO file the way the translation tools do.
 
+import os
+
+# Folders that hold other people's code: libraries and installed packages.
+SKIP_FOLDERS = ('lib', 'node_modules')
+
 # A PO string is written with escapes: a quote is stored as \" and a newline
 # as \n.  The text these scripts look up comes from the JS or SVG source, so
 # the two have to be compared as the message they stand for, not as the bytes
@@ -19,6 +24,20 @@ _ESCAPES = {
     '\\': '\\',
     "'": "'",
 }
+
+
+def find_files(root, extension):
+    """Return every file under root with this extension, sorted.
+
+    Hidden folders and the ones in SKIP_FOLDERS are not searched.
+    """
+    found = []
+    for folder, subfolders, names in os.walk(root):
+        subfolders[:] = [name for name in subfolders
+                         if name not in SKIP_FOLDERS and not name.startswith('.')]
+        found.extend(os.path.join(folder, name) for name in names
+                     if name.endswith(extension))
+    return sorted(found)
 
 
 def unescape(text):
