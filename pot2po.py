@@ -129,6 +129,10 @@ def convert_pot_to_po(pot_filename, po_filename, trans_filename):
     po_dict = {}
     po_header = "msgid \"\"\nmsgstr \"\"\n"
 
+    # Comments about the file itself (title, translators, a flag) go above the
+    # header entry.  gettext rejects a file that has them after its msgstr.
+    header_comments = []
+
     trans_note = []
     po_trans_dict = {}  # //.TRANS
 
@@ -153,12 +157,19 @@ def convert_pot_to_po(pot_filename, po_filename, trans_filename):
                 end_of_header = True
                 trans_note.append(line)
             else:
-                po_header += line
+                header_comments.append(line)
         elif line[0:1] == "#" and line[0:2] not in ("#:", "#.") and not line.startswith("#~"):
             # A translator comment, a flag such as "#, fuzzy", or a previous
             # msgid ("#| msgid ...") for the entry that follows.
             if header_started:
                 entry_comments.append(line)
+            elif not end_of_header:
+                header_comments.append(line)
+        elif line[0:1] == '"' and not end_of_header:
+            # More header text follows, so the comments above this line were
+            # written inside the header by an earlier run.  Move them back up.
+            header_comments += entry_comments
+            entry_comments = []
         elif line[0:5] == "msgid":
             key = line[7:-2]
             if key != "":
@@ -219,16 +230,18 @@ def convert_pot_to_po(pot_filename, po_filename, trans_filename):
 
         # References and extracted comments belong to the entry below them,
         # not to the header: they are collected above and written out again
-        # with that entry, so copying them here duplicates them.
+        # with that entry, so copying them here duplicates them.  The same goes
+        # for translator comments and flags.
         if (
             not (end_of_header or line[0:5] == "msgid")
-            and line[0:2] not in ("#:", "#.")
+            and (line[0:1] != "#" or line.startswith("#~"))
         ):
             po_header += line
 
     po_fd.close()
 
     output = open(po_filename + "_", "w", encoding="utf-8")
+    output.write("".join(header_comments))
     output.write(po_header)
 
     for i in range(len(pot_list)):
