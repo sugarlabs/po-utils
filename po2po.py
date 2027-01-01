@@ -12,32 +12,44 @@ import sys
 import codecs
 
 
+def read_string(lines, i):
+    """Return the text of the msgid or msgstr starting at lines[i],
+    including any quoted continuation lines."""
+    parts = [lines[i].split(' ', 1)[1].rstrip()[1:-1]]
+    for line in lines[i + 1:]:
+        if not line.startswith('"'):
+            break
+        parts.append(line.rstrip()[1:-1])
+    return ''.join(parts)
+
+
 def mine_from_po_to_po(oldfilename, newfilename, ignore_case):
     oldfd = codecs.open(oldfilename, "r", "UTF-8")
     newfd = codecs.open(newfilename, "r", "UTF-8")
     output = codecs.open('tmp.po', "w", "UTF-8")
 
     olddict = {}
-    for line in oldfd:
-        if line[0:5] == 'msgid':
-            key = line[7:-2]
-        if line[0:6] == 'msgstr':
-            value = line[8:-2]
-            if value == '':
-                continue;
+    oldlines = oldfd.readlines()
+    for i, line in enumerate(oldlines):
+        if line.startswith('msgid '):
+            key = read_string(oldlines, i)
+        if line.startswith('msgstr '):
+            value = read_string(oldlines, i)
+            if key == '' or value == '':  # header or untranslated
+                continue
             if ignore_case:
-                olddict[key.lower()] = value;
+                olddict[key.lower()] = value
             else:
-                olddict[key] = value;
+                olddict[key] = value
 
     newdict = {}
     lines = newfd.readlines()
     for i, line in enumerate(lines):
         msgstr_flag = False
-        if line[0:5] == 'msgid':
-            key = line[7:-2]
-        if line[0:6] == 'msgstr':
-            value = line[8:-2]
+        if line.startswith('msgid '):
+            key = read_string(lines, i)
+        if line.startswith('msgstr '):
+            value = line.rstrip()[8:-1]
             continued = i + 1 < len(lines) and lines[i + 1].startswith('"')
             msgstr_flag = not continued
 
