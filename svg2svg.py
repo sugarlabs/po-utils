@@ -9,18 +9,11 @@ from pathlib import Path
 from xml.dom import Node, minidom
 import sys
 
-from po_strings import unescape
+from po_strings import read_po
 
 
 def mine_svg_file(svg_filename, po_filename):
-    po_dict = {}
-    with open(po_filename, encoding='utf-8') as po_fd:
-        for line in po_fd:
-            line = line.rstrip('\r\n')
-            if line.startswith('msgid '):
-                key = unescape(line[7:-1])
-            elif line.startswith('msgstr ') and line[8:-1]:
-                po_dict[key] = unescape(line[8:-1])
+    po_dict = read_po(po_filename)
 
     # Parse before opening the output so malformed XML cannot leave a
     # partially translated file. DOM serialization escapes translated text.

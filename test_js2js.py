@@ -119,6 +119,35 @@ class JsTranslationTests(unittest.TestCase):
                 output = root / folder / 'app_.js'
                 self.assertEqual(output.read_text(encoding='utf-8'), "_('Hola')\n", folder)
 
+    def test_translates_a_message_the_po_file_wraps(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'js').mkdir()
+            (root / 'plugins').mkdir()
+            (root / 'js' / 'app.js').write_text(
+                "_('This is a very long message that the translation tools "
+                "wrap onto a second line')\n", encoding='utf-8')
+            catalog = root / 'es.po'
+            catalog.write_text(
+                'msgid ""\n'
+                '"Project-Id-Version: sample\\n"\n'
+                'msgstr ""\n'
+                '"Content-Type: text/plain; charset=UTF-8\\n"\n'
+                '\n'
+                'msgid ""\n'
+                '"This is a very long message that the translation tools "\n'
+                '"wrap onto a second line"\n'
+                'msgstr ""\n'
+                '"Este es un mensaje muy largo que las herramientas de "\n'
+                '"traduccion dividen en una segunda linea"\n', encoding='utf-8')
+
+            mine_js_file(str(root), str(catalog))
+
+            self.assertEqual(
+                (root / 'js' / 'app_.js').read_text(encoding='utf-8'),
+                "_('Este es un mensaje muy largo que las herramientas de "
+                "traduccion dividen en una segunda linea')\n")
+
 
 if __name__ == '__main__':
     unittest.main()
