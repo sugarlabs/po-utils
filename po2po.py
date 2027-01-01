@@ -4,65 +4,80 @@
 # This is for the .po file.
 # How to use: script.py file-old.po file-new.po
 
-# This script will mine an old po file for any untranslated strings in a new po file.
+# This script will mine an old po file for any untranslated strings in a new
+# po file.
 
-import os
-import re
 import sys
-import codecs
+
+from po_strings import escape, read_po, unescape
 
 
 def mine_from_po_to_po(oldfilename, newfilename, ignore_case):
-    oldfd = codecs.open(oldfilename, "r", "UTF-8")
-    newfd = codecs.open(newfilename, "r", "UTF-8")
-    output = codecs.open('tmp.po', "w", "UTF-8")
+    translations = read_po(oldfilename)
+    if ignore_case:
+        translations = {key.lower(): value
+                        for key, value in translations.items()}
 
-    olddict = {}
-    for line in oldfd:
-        if line[0:5] == 'msgid':
-            key = line[7:-2]
-        if line[0:6] == 'msgstr':
-            value = line[8:-2]
-            if value == '':
-                continue;
-            if ignore_case:
-                olddict[key.lower()] = value;
-            else:
-                olddict[key] = value;
+    with open(newfilename, encoding='utf-8') as new_fd:
+        lines = new_fd.readlines()
 
-    newdict = {}
-    lines = newfd.readlines()
-    for i, line in enumerate(lines):
-        msgstr_flag = False
-        if line[0:5] == 'msgid':
-            key = line[7:-2]
-        if line[0:6] == 'msgstr':
-            value = line[8:-2]
-            continued = i + 1 < len(lines) and lines[i + 1].startswith('"')
-            msgstr_flag = not continued
+    output = []
+    msgid = None
+    msgstr_line = None
+    msgstr = None
+    msgstr_continued = False
+    field = None
 
-        if ignore_case:
-            if msgstr_flag and value == '' and  key.lower() in olddict:
-                print('found a match for %s' % (key))
-                output.write('msgstr "%s"\n' % (olddict[key.lower()]))
-            else:
-                output.write(line);
+    def fill_entry():
+        # Only an entry the new file leaves empty, and that the old file
+        # already translated, is filled; anything the new file says itself is
+        # kept as it is.
+        if msgid is None or msgstr_line is None or msgstr_continued:
+            return
+        key = msgid.lower() if ignore_case else msgid
+        if msgstr == '' and key in translations:
+            output[msgstr_line] = 'msgstr "%s"\n' % escape(
+                translations[key], '"')
+            print('found a match for %s' % msgid)
+
+    for line in lines:
+        text = line.rstrip('\r\n')
+        if text.startswith('msgid '):
+            fill_entry()
+            msgid = unescape(text[7:-1])
+            msgstr_line = None
+            msgstr = None
+            msgstr_continued = False
+            field = 'msgid'
+        elif text.startswith('msgstr '):
+            msgstr_line = len(output)
+            msgstr = unescape(text[8:-1])
+            msgstr_continued = False
+            field = 'msgstr'
+        elif text.startswith('"'):
+            # A long message is written over several lines; the pieces have to
+            # be joined or the entry is compared against a fragment of itself.
+            if field == 'msgid':
+                msgid = (msgid or '') + unescape(text[1:-1])
+            elif field == 'msgstr':
+                msgstr = (msgstr or '') + unescape(text[1:-1])
+                msgstr_continued = True
         else:
-            if msgstr_flag and value == '' and  key in olddict:
-                output.write('msgstr "%s"\n' % (olddict[key]))
-                print('found a match for %s' % (key))
-            else:
-                output.write(line);
+            field = None
+        output.append(line)
 
-    output.close()
+    fill_entry()
+
+    with open('tmp.po', 'w', encoding='utf-8') as output_fd:
+        output_fd.writelines(output)
 
 
 if __name__ == '__main__':
     if len(sys.argv) < 3:
         print("po2po source target [ignorecase]")
     elif len(sys.argv) == 4:
-        ini = mine_from_po_to_po(sys.argv[1], sys.argv[2], True)
+        mine_from_po_to_po(sys.argv[1], sys.argv[2], True)
         print("Finished")
     else:
-        ini = mine_from_po_to_po(sys.argv[1], sys.argv[2], False)
+        mine_from_po_to_po(sys.argv[1], sys.argv[2], False)
         print("Finished")
