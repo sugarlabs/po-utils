@@ -35,6 +35,54 @@ def unescape(text):
     return ''.join(out)
 
 
+def read_po(path):
+    """Return the translated entries of a PO file as a {msgid: msgstr} dict.
+
+    A long message is written over several lines, so the pieces are put back
+    together here; the readers in this directory used to look at one line at a
+    time and drop any entry the PO tools had wrapped.  Both sides come back as
+    the text they stand for, with the PO escapes resolved, so they can be
+    compared with the strings of a JS or SVG file.  The file header, entries
+    with no translation yet and plural forms are left out.
+    """
+    entries = {}
+    msgid = None
+    msgstr = None
+    header = False
+    field = None
+    first = True
+
+    def keep():
+        if msgid and not header and msgstr:
+            entries[msgid] = msgstr
+
+    with open(path, encoding='utf-8') as po_fd:
+        for line in po_fd:
+            text = line.rstrip('\r\n')
+            if text.startswith('msgid '):
+                keep()
+                msgid = unescape(text[7:-1])
+                msgstr = None
+                # Only the first entry can be the file header; every other
+                # empty msgid is a long message the PO tools wrapped.
+                header = msgid == '' and first
+                first = False
+                field = 'msgid'
+            elif text.startswith('msgstr '):
+                msgstr = unescape(text[8:-1])
+                field = 'msgstr'
+            elif text.startswith('"'):
+                if field == 'msgid':
+                    msgid = (msgid or '') + unescape(text[1:-1])
+                elif field == 'msgstr':
+                    msgstr = (msgstr or '') + unescape(text[1:-1])
+            else:
+                field = None
+        keep()
+
+    return entries
+
+
 def escape(text, quote):
     """Escape a message so it can be written inside a JS or JSON string.
 
