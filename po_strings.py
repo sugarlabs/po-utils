@@ -1,6 +1,8 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
-# 2026 - Sugar Labs
+# Copyright (C) 2026 Sugar Labs
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
 
 # Read the strings of a PO file the way the translation tools do.
 
