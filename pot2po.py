@@ -12,6 +12,35 @@ import os
 import re
 import sys
 
+
+class UnsupportedEntryError(Exception):
+    """A POT or PO entry that this reader cannot carry through to the output."""
+
+
+def check_entries_supported(filename):
+    """Refuse a file whose entries would be lost or mangled by the line-based reader.
+
+    Wrapped strings are joined back into one line by join_continuations(), but a
+    plural entry is not: the msgid_plural line is read as if it were a msgid and
+    loses its first characters, and the msgstr[n] lines are dropped. The script
+    would still write an output file and exit 0, so stop before anything is
+    written instead.
+    """
+    with open(filename, "r", encoding="utf-8") as fd:
+        for number, line in enumerate(fd, 1):
+            stripped = line.strip()
+            if stripped.startswith(("msgid_plural", "#~ msgid_plural", "#~msgid_plural")):
+                raise UnsupportedEntryError(
+                    "%s:%d: plural entries are not supported yet (msgid_plural)"
+                    % (filename, number)
+                )
+            if stripped.startswith(("msgstr[", "#~ msgstr[", "#~msgstr[")):
+                raise UnsupportedEntryError(
+                    "%s:%d: plural entries are not supported yet (msgstr[n])"
+                    % (filename, number)
+                )
+
+
 _STRING_KEYWORDS = ("msgid ", "msgstr ", "#~ msgid ", "#~ msgstr ")
 
 
@@ -67,6 +96,10 @@ def recover_translations(pot_list, po_dict, po_comment_dict):
 
 
 def convert_pot_to_po(pot_filename, po_filename, trans_filename):
+    check_entries_supported(pot_filename)
+    check_entries_supported(po_filename)
+    if trans_filename != "":
+        check_entries_supported(trans_filename)
 
     # Read data from the existing POT file
     pot_fd = open(pot_filename, "r", encoding="utf-8")
@@ -286,4 +319,11 @@ if __name__ == "__main__":
     parser.add_argument("--trans", type=str, default="", help="po file to use for trans notes")
     args = parser.parse_args()
 
-    convert_pot_to_po(args.pot, args.po, args.trans)
+    try:
+        convert_pot_to_po(args.pot, args.po, args.trans)
+    except UnsupportedEntryError as error:
+        sys.stderr.write("pot2po: %s\n" % (error))
+        sys.stderr.write(
+            "pot2po: no output written. Plural entries cannot be carried over yet.\n"
+        )
+        sys.exit(1)
