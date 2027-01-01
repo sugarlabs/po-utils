@@ -10,7 +10,7 @@ import os
 import re
 import sys
 
-from po_strings import unescape
+from po_strings import read_po
 
 # A JS string can hold backslash escapes, e.g. _('it\'s fine').
 STRING_RE = re.compile(r"""_\((['"])((?:\\.|(?!\1)[^\\])*?)\1\)""")
@@ -61,13 +61,7 @@ def translate_line(line, translations):
 
 
 def mine_js_file(js_pathname, po_filename):
-    po_dict = {}
-    with open(po_filename, encoding='utf-8') as po_fd:
-        for line in po_fd:
-            if line.startswith('msgid '):
-                key = unescape(line[7:-2])
-            elif line.startswith('msgstr ') and line[8:-2]:
-                po_dict[key] = unescape(line[8:-2])
+    translations = read_po(po_filename)
 
     for folder, extension in (('js', '.js'), ('plugins', '.json')):
         paths = glob.glob(os.path.join(js_pathname, folder, '*' + extension))
@@ -77,7 +71,7 @@ def mine_js_file(js_pathname, po_filename):
             with open(path, encoding='utf-8') as source:
                 with open(output_path, 'w', encoding='utf-8') as output:
                     for line in source:
-                        output.write(translate_line(line, po_dict))
+                        output.write(translate_line(line, translations))
 
 
 if __name__ == '__main__':

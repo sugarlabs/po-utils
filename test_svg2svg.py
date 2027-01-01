@@ -39,6 +39,34 @@ class SvgTranslationTests(unittest.TestCase):
             self.assertEqual(ET.fromstring(result)[0].text, 'Uno & dos < tres')
             self.assertIn('<tspan>Keep &amp; this</tspan>', result)
 
+    def test_translates_a_label_the_po_file_wraps(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / 'labels.svg'
+            catalog = Path(directory) / 'es.po'
+            source.write_text(
+                '<svg><tspan>A label long enough that the po file wraps '
+                'it over two lines</tspan></svg>', encoding='utf-8')
+            catalog.write_text(
+                'msgid ""\n'
+                '"Project-Id-Version: sample\\n"\n'
+                'msgstr ""\n'
+                '"Content-Type: text/plain; charset=UTF-8\\n"\n'
+                '\n'
+                'msgid ""\n'
+                '"A label long enough that the po file wraps it over two "\n'
+                '"lines"\n'
+                'msgstr ""\n'
+                '"Una etiqueta lo bastante larga como para que el archivo "\n'
+                '"po la divida en dos lineas"\n', encoding='utf-8')
+
+            mine_svg_file(str(source), str(catalog))
+
+            output = Path(directory) / 'labels_.svg'
+            self.assertIn(
+                'Una etiqueta lo bastante larga como para que el archivo po '
+                'la divida en dos lineas',
+                output.read_text(encoding='utf-8'))
+
 
 class SvgXmlEdgeCases(unittest.TestCase):
     def translate(self, svg, catalog='msgid "Hello"\nmsgstr "Bonjour"\n'):
