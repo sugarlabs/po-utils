@@ -10,6 +10,7 @@ import sys
 
 def convert_po_to_ini(filename):
     text = open(filename, "r").read()
+    text = re.sub(r'"\n"', '', text)  # join wrapped strings
     lang = os.path.basename(filename)[:-3]
     # if lang = english don't add it to head
     finaltext = ""
