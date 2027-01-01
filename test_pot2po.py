@@ -154,3 +154,93 @@ class EntryCommentTests(unittest.TestCase):
 
         self.assertIn('msgid "First"\nmsgstr "Primero"', output)
         self.assertNotIn("#,", output)
+
+
+class OuterSpaceTests(unittest.TestCase):
+    """A message that gains or loses an outer space keeps its translation."""
+
+    def refresh(self, pot_entries, po_entries):
+        with tempfile.TemporaryDirectory() as directory:
+            pot = Path(directory) / "messages.pot"
+            po = Path(directory) / "es.po"
+            pot.write_text(POT_HEADER + pot_entries, encoding="utf-8")
+            po.write_text(PO_HEADER + po_entries, encoding="utf-8")
+            convert_pot_to_po(str(pot), str(po), "")
+            return Path(str(po) + "_").read_text(encoding="utf-8")
+
+    def test_the_translation_gets_the_new_outer_spaces(self):
+        output = self.refresh(
+            'msgid "Shared with: "\nmsgstr ""\n\n'
+            'msgid " Choose file"\nmsgstr ""\n\n'
+            'msgid "Note:"\nmsgstr ""\n',
+            'msgid "Shared with:"\nmsgstr "Compartido con:"\n\n'
+            'msgid "Choose file"\nmsgstr "Elegir archivo"\n\n'
+            'msgid "Note: "\nmsgstr "Nota: "\n',
+        )
+
+        self.assertIn('msgid "Shared with: "\nmsgstr "Compartido con: "\n', output)
+        self.assertIn('msgid " Choose file"\nmsgstr " Elegir archivo"\n', output)
+        self.assertIn('msgid "Note:"\nmsgstr "Nota:"\n', output)
+
+    def test_an_obsolete_translation_replaces_an_empty_one(self):
+        output = self.refresh(
+            'msgid "Shared with: "\nmsgstr ""\n',
+            'msgid "Shared with: "\nmsgstr ""\n\n'
+            '#~ msgid "Shared with:"\n#~ msgstr "Compartido con:"\n',
+        )
+
+        self.assertIn('\nmsgid "Shared with: "\nmsgstr "Compartido con: "\n', output)
+
+    def test_an_existing_translation_is_not_replaced(self):
+        output = self.refresh(
+            'msgid "Note: "\nmsgstr ""\n\nmsgid "Note:"\nmsgstr ""\n',
+            'msgid "Note: "\nmsgstr "Apunte: "\n\n'
+            'msgid "Note:"\nmsgstr "Nota:"\n',
+        )
+
+        self.assertIn('msgid "Note: "\nmsgstr "Apunte: "\n', output)
+        self.assertIn('msgid "Note:"\nmsgstr "Nota:"\n', output)
+
+    def test_a_fuzzy_translation_stays_fuzzy(self):
+        output = self.refresh(
+            'msgid "Shared with: "\nmsgstr ""\n',
+            '#, fuzzy\nmsgid "Shared with:"\nmsgstr "Compartido con:"\n',
+        )
+
+        self.assertIn(
+            '#, fuzzy\nmsgid "Shared with: "\nmsgstr "Compartido con: "\n', output
+        )
+
+    def test_an_obsolete_fuzzy_translation_stays_fuzzy(self):
+        output = self.refresh(
+            'msgid "Yes"\nmsgstr ""\n\n'
+            'msgid "Shared with: "\nmsgstr ""\n\n'
+            'msgid "No"\nmsgstr ""\n',
+            'msgid "Yes"\nmsgstr "Sí"\n\n'
+            '# a note\nmsgid "Shared with: "\nmsgstr ""\n\n'
+            '#, fuzzy\n#~ msgid "Shared with:"\n#~ msgstr "Compartido con:"\n\n'
+            'msgid "No"\nmsgstr "No"\n',
+        )
+
+        self.assertIn(
+            '# a note\n#, fuzzy\nmsgid "Shared with: "\nmsgstr "Compartido con: "\n',
+            output,
+        )
+        self.assertIn('\n\nmsgid "No"\nmsgstr "No"\n', output)
+        self.assertIn('#, fuzzy\n#~ msgid "Shared with:"\n', output)
+
+    def test_a_blank_translation_is_not_reused(self):
+        output = self.refresh(
+            'msgid "Note: "\nmsgstr ""\n',
+            'msgid "Note:"\nmsgstr " "\n',
+        )
+
+        self.assertIn('msgid "Note: "\nmsgstr ""\n', output)
+
+    def test_a_different_message_stays_untranslated(self):
+        output = self.refresh(
+            'msgid "Shared  with"\nmsgstr ""\n',
+            'msgid "Shared with"\nmsgstr "Compartido con"\n',
+        )
+
+        self.assertIn('msgid "Shared  with"\nmsgstr ""\n', output)
