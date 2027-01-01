@@ -43,6 +43,21 @@ def check_entries_supported(filename):
 
 _STRING_KEYWORDS = ("msgid ", "msgstr ", "#~ msgid ", "#~ msgstr ")
 
+_QUOTE_ESCAPED_TWICE = re.compile(r'(?<!\\)\\\\"')
+
+
+def repair_quotes(line):
+    r"""Turn \\" back into \".
+
+    Some old entries have their quotes escaped twice.  gettext rejects the whole
+    file because of them, and they never match the message in the POT file.
+    """
+    if not line.startswith(_STRING_KEYWORDS):
+        return line
+    # Leave the closing quote alone: a message can end with a backslash.
+    text, quote, end = line.rpartition('"')
+    return _QUOTE_ESCAPED_TWICE.sub(r'\\"', text) + quote + end
+
 
 def join_continuations(lines):
     """Put multi-line entries back on one line.
@@ -175,6 +190,7 @@ def convert_pot_to_po(pot_filename, po_filename, trans_filename):
     key = ""
 
     for line in join_continuations(po_fd):
+        line = repair_quotes(line)
         if line[0:2] == "#:":
             line_numbers.append(line)
         elif line[0:2] == "#.":
@@ -231,7 +247,8 @@ def convert_pot_to_po(pot_filename, po_filename, trans_filename):
             if key == "":
                 continue
             value = line[10:-2]
-            po_dict[key] = value
+            # An old copy of a message must not replace the translation in use.
+            po_dict[key] = po_dict.get(key) or value
             if len(trans_note) > 0:
                 po_trans_dict[key] = trans_note
                 trans_note = []
@@ -247,7 +264,7 @@ def convert_pot_to_po(pot_filename, po_filename, trans_filename):
             if key == "":
                 continue
             value = line[11:-2]
-            po_dict[key] = value
+            po_dict[key] = po_dict.get(key) or value
 
             if len(trans_note) > 0:
                 po_trans_dict[key] = trans_note

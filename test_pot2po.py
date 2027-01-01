@@ -66,6 +66,56 @@ if __name__ == "__main__":
     unittest.main()
 
 
+class QuotesEscapedTwiceTests(unittest.TestCase):
+    r"""A quote written as \\" ends the string, so gettext rejects the file."""
+
+    POT = POT_HEADER + '#: js/a.js:1\nmsgid "Delete \\"<b></b>\\"?"\nmsgstr ""\n\n'
+    OLD_COPY = (
+        '#: js/a.js:9\n'
+        '#~ msgid "Delete \\\\"<b></b>\\\\"?"\n'
+        '#~ msgstr "\\\\"<b></b>\\\\" eliminar"\n\n'
+    )
+
+    def refresh(self, entries, pot=POT):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "messages.pot").write_text(pot, encoding="utf-8")
+            (root / "es.po").write_text(PO_HEADER + entries, encoding="utf-8")
+
+            convert_pot_to_po(str(root / "messages.pot"), str(root / "es.po"), "")
+
+            output = (root / "es.po_").read_text(encoding="utf-8")
+            self.assertTrue(output.startswith(PO_HEADER), output)
+            return output[len(PO_HEADER):]
+
+    def test_the_translation_goes_back_to_its_message(self):
+        self.assertEqual(
+            self.refresh(self.POT[len(POT_HEADER):] + self.OLD_COPY),
+            '#: js/a.js:1\nmsgid "Delete \\"<b></b>\\"?"\n'
+            'msgstr "\\"<b></b>\\" eliminar"\n\n',
+        )
+
+    def test_a_translation_in_use_is_kept(self):
+        entry = (
+            '#: js/a.js:1\nmsgid "Delete \\"<b></b>\\"?"\n'
+            'msgstr "Borrar \\"<b></b>\\"?"\n\n'
+        )
+
+        self.assertEqual(self.refresh(entry + self.OLD_COPY), entry)
+
+    def test_a_message_that_is_no_longer_used_stays_obsolete(self):
+        self.assertEqual(
+            self.refresh(self.OLD_COPY, POT_HEADER),
+            '#: js/a.js:9\n#~ msgid "Delete \\"<b></b>\\"?"\n'
+            '#~ msgstr "\\"<b></b>\\" eliminar"\n\n',
+        )
+
+    def test_a_message_that_ends_with_a_backslash_is_unchanged(self):
+        entry = 'msgid "Use \\\\"\nmsgstr "Usa \\\\"\n\n'
+
+        self.assertEqual(self.refresh(entry, POT_HEADER + entry), entry)
+
+
 class ReferenceLinesTests(unittest.TestCase):
     """A reference belongs to the entry under it, not to the header."""
 
