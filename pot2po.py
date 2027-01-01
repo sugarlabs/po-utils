@@ -70,6 +70,31 @@ def join_continuations(lines):
     return joined
 
 
+def recover_translations(pot_list, po_dict, po_comment_dict):
+    """Reuse a translation when only the spaces around its message changed.
+
+    "Note:" and "Note: " are different msgids, so a message that gained or lost
+    an outer space came back untranslated while its translation was left behind
+    as obsolete.  Give the translation the new outer spaces, and keep the
+    comments and flags it had.
+    """
+    translated = {}
+    for key, value in po_dict.items():
+        if key.strip(" ") and value.strip(" "):
+            translated.setdefault(key.strip(" "), key)
+
+    for key in pot_list:
+        text = key.strip(" ")
+        if po_dict.get(key) or text not in translated:
+            continue
+        old_key = translated[text]
+        before, after = key.split(text, 1)
+        po_dict[key] = before + po_dict[old_key].strip(" ") + after
+        if old_key in po_comment_dict:
+            comments = po_comment_dict.setdefault(key, [])
+            comments += [c for c in po_comment_dict[old_key] if c not in comments]
+
+
 def convert_pot_to_po(pot_filename, po_filename, trans_filename):
     check_entries_supported(pot_filename)
     check_entries_supported(po_filename)
@@ -214,6 +239,10 @@ def convert_pot_to_po(pot_filename, po_filename, trans_filename):
             if len(line_numbers) > 0:
                 po_line_numbers_dict[key] = line_numbers
                 line_numbers = []
+
+            if len(entry_comments) > 0:
+                po_comment_dict[key] = entry_comments
+                entry_comments = []
         elif line[0:9] == "#~ msgstr":
             if key == "":
                 continue
@@ -228,6 +257,10 @@ def convert_pot_to_po(pot_filename, po_filename, trans_filename):
                 po_line_numbers_dict[key] = line_numbers
                 line_numbers = []
 
+            if len(entry_comments) > 0:
+                po_comment_dict[key] = entry_comments
+                entry_comments = []
+
         # References and extracted comments belong to the entry below them,
         # not to the header: they are collected above and written out again
         # with that entry, so copying them here duplicates them.  The same goes
@@ -239,6 +272,8 @@ def convert_pot_to_po(pot_filename, po_filename, trans_filename):
             po_header += line
 
     po_fd.close()
+
+    recover_translations(pot_list, po_dict, po_comment_dict)
 
     output = open(po_filename + "_", "w", encoding="utf-8")
     output.write("".join(header_comments))
