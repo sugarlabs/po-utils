@@ -2,32 +2,33 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from js2js import mine_js_file, translate_line
+from js2js import mine_js_file, translate
+from po_strings import JS_FOLDERS
 
 
 class JsTranslationTests(unittest.TestCase):
     def test_mixed_quotes_on_one_line(self):
         line = "const x = _('Hi') + _(\"Bye\");\n"
         self.assertEqual(
-            translate_line(line, {'Hi': 'Hola', 'Bye': 'Adios'}),
+            translate(line, {'Hi': 'Hola', 'Bye': 'Adios'}),
             "const x = _('Hola') + _(\"Adios\");\n",
         )
 
     def test_apostrophe_in_translation_is_escaped(self):
         self.assertEqual(
-            translate_line("_('Open file');", {'Open file': "Apri l'file"}),
+            translate("_('Open file');", {'Open file': "Apri l'file"}),
             "_('Apri l\\'file');",
         )
 
     def test_escaped_apostrophe_matches_po_msgid(self):
         self.assertEqual(
-            translate_line("_('it\\'s fine');", {"it's fine": 'Va bene'}),
+            translate("_('it\\'s fine');", {"it's fine": 'Va bene'}),
             "_('Va bene');",
         )
 
     def test_quote_in_translation_is_escaped(self):
         self.assertEqual(
-            translate_line('_("Say \\"hi\\"");', {'Say \\"hi\\"': 'Di "ciao"'}),
+            translate('_("Say \\"hi\\"");', {'Say \\"hi\\"': 'Di "ciao"'}),
             '_("Di \\"ciao\\"");',
         )
 
@@ -68,17 +69,17 @@ class JsTranslationTests(unittest.TestCase):
 
     def test_translates_a_message_whose_po_entry_is_escaped(self):
         self.assertEqual(
-            translate_line("const x = _('It\\'s');\n", {"It's": 'Es'}),
+            translate("const x = _('It\\'s');\n", {"It's": 'Es'}),
             "const x = _('Es');\n",
         )
 
     def test_escapes_a_translation_that_holds_the_quote_style(self):
         self.assertEqual(
-            translate_line("_('a');\n", {'a': "it's"}),
+            translate("_('a');\n", {'a': "it's"}),
             "_('it\\'s');\n",
         )
         self.assertEqual(
-            translate_line('_("a");\n', {'a': 'say "hi"'}),
+            translate('_("a");\n', {'a': 'say "hi"'}),
             '_("say \\"hi\\"");\n',
         )
 
@@ -96,6 +97,27 @@ class JsTranslationTests(unittest.TestCase):
                 (root / 'js' / 'app_.js').read_text(encoding='utf-8'),
                 'x = _(' + "'" + 'Decir "hola"' + "'" + ');\n',
             )
+
+    def test_translates_a_call_split_over_lines(self):
+        self.assertEqual(
+            translate("x = _(\n    'Hi',\n);\n", {'Hi': 'Hola'}),
+            "x = _(\n    'Hola',\n);\n",
+        )
+
+    def test_translates_every_folder_js2pot_reads(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for folder in JS_FOLDERS:
+                (root / folder).mkdir(parents=True, exist_ok=True)
+                (root / folder / 'app.js').write_text("_('Hi')\n", encoding='utf-8')
+            catalog = root / 'es.po'
+            catalog.write_text('msgid "Hi"\nmsgstr "Hola"\n', encoding='utf-8')
+
+            mine_js_file(str(root), str(catalog))
+
+            for folder in JS_FOLDERS:
+                output = root / folder / 'app_.js'
+                self.assertEqual(output.read_text(encoding='utf-8'), "_('Hola')\n", folder)
 
 
 if __name__ == '__main__':

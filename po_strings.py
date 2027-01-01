@@ -9,6 +9,21 @@
 # the two have to be compared as the message they stand for, not as the bytes
 # in the file.
 
+# The folders of a project that hold translatable JavaScript. js2pot reads
+# messages from these, and js2js translates them.
+JS_FOLDERS = (
+    'js',
+    'js/utils',
+    'js/blocks',
+    'js/turtleactions',
+    'js/widgets',
+    'js/js-export',
+    'js/activity',
+    'js/palette',
+    'js/practiceLessons',
+    'planet/js',
+)
+
 _ESCAPES = {
     'n': '\n',
     't': '\t',

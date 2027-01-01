@@ -27,6 +27,8 @@ import re
 import sys
 import glob
 
+from po_strings import JS_FOLDERS
+
 js_list = []
 
 js_trans_dict = {}  # //.TRANS:
@@ -175,45 +177,10 @@ def mine_js_files(js_pathname, pot_filename):
         if not end_of_header:
             pot_header += line
     
-    js_files = glob.glob(os.path.join(js_pathname, "js", "*js"))
-    print(js_files)
-    mine_path(js_files, "js")
-
-    js_files = glob.glob(os.path.join(js_pathname, "js/utils", "*js"))
-    print(js_files)
-    mine_path(js_files, "js/utils")
-
-    js_files = glob.glob(os.path.join(js_pathname, "js/blocks", "*js"))
-    print(js_files)
-    mine_path(js_files, "js/blocks")
-
-    js_files = glob.glob(os.path.join(js_pathname, "js/turtleactions", "*js"))
-    print(js_files)
-    mine_path(js_files, "js/turtleactions")
-
-    js_files = glob.glob(os.path.join(js_pathname, "js/widgets", "*js"))
-    print(js_files)
-    mine_path(js_files, "js/widgets")
-
-    js_files = glob.glob(os.path.join(js_pathname, "js/js-export", "*js"))
-    print(js_files)
-    mine_path(js_files, "js/js-export")
-
-    js_files = glob.glob(os.path.join(js_pathname, "js/activity", "*js"))
-    print(js_files)
-    mine_path(js_files, "js/activity")
-
-    js_files = glob.glob(os.path.join(js_pathname, "js/palette", "*js"))
-    print(js_files)
-    mine_path(js_files, "js/palette")
-
-    js_files = glob.glob(os.path.join(js_pathname, "js/practiceLessons", "*js"))
-    print(js_files)
-    mine_path(js_files, "js/practiceLessons")
-
-    js_files = glob.glob(os.path.join(js_pathname, "planet/js", "*js"))
-    print(js_files)
-    mine_path(js_files, "planet/js")
+    for folder in JS_FOLDERS:
+        js_files = glob.glob(os.path.join(js_pathname, folder, "*js"))
+        print(js_files)
+        mine_path(js_files, folder)
 
     rtp_files = glob.glob(os.path.join(js_pathname, "plugins", "*rtp"))
     print(rtp_files)

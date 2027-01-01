@@ -10,10 +10,14 @@ import os
 import re
 import sys
 
-from po_strings import unescape
+from po_strings import JS_FOLDERS, unescape
 
 # A JS string can hold backslash escapes, e.g. _('it\'s fine').
-STRING_RE = re.compile(r"""_\((['"])((?:\\.|(?!\1)[^\\])*?)\1\)""")
+# The string can be on the line after _(, and be followed by a trailing comma.
+STRING_RE = re.compile(
+    r"""(?P<start>_\(\s*)(?P<quote>['"])(?P<text>(?:\\.|(?!(?P=quote))[^\\\n])*?)"""
+    r"""(?P=quote)(?P<end>\s*,?\s*\))"""
+)
 
 
 def po_key(text):
@@ -47,17 +51,17 @@ def js_text(text, quote):
     return ''.join(escaped)
 
 
-def translate_line(line, translations):
+def translate(source, translations):
     """Translate both quote styles without discarding earlier replacements."""
     def replace(match):
-        quote = match.group(1)
-        text = match.group(2)
+        quote = match['quote']
+        text = match['text']
         phrase = translations.get(po_key(text))
         if phrase is None:
             phrase = translations.get(text, text)
-        return '_(' + quote + js_text(phrase, quote) + quote + ')'
+        return match['start'] + quote + js_text(phrase, quote) + quote + match['end']
 
-    return STRING_RE.sub(replace, line)
+    return STRING_RE.sub(replace, source)
 
 
 def mine_js_file(js_pathname, po_filename):
@@ -69,15 +73,16 @@ def mine_js_file(js_pathname, po_filename):
             elif line.startswith('msgstr ') and line[8:-2]:
                 po_dict[key] = unescape(line[8:-2])
 
-    for folder, extension in (('js', '.js'), ('plugins', '.json')):
+    sources = [(folder, '.js') for folder in JS_FOLDERS]
+    sources.append(('plugins', '.json'))
+    for folder, extension in sources:
         paths = glob.glob(os.path.join(js_pathname, folder, '*' + extension))
         print(paths)
         for path in paths:
             output_path = path[:-len(extension)] + '_' + extension
             with open(path, encoding='utf-8') as source:
                 with open(output_path, 'w', encoding='utf-8') as output:
-                    for line in source:
-                        output.write(translate_line(line, po_dict))
+                    output.write(translate(source.read(), po_dict))
 
 
 if __name__ == '__main__':
