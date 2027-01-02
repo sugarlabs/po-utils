@@ -30,17 +30,26 @@ def mine_from_po_to_po(oldfilename, newfilename, ignore_case):
 
     olddict = {}
     oldlines = oldfd.readlines()
+    current_fuzzy = False
     for i, line in enumerate(oldlines):
-        if line.startswith('msgid '):
+        if line.startswith('#,'):
+            current_fuzzy = 'fuzzy' in line
+        elif not line.strip() or line.startswith('#~'):
+            current_fuzzy = False  # the flag belonged to an earlier entry
+        elif line.startswith('msgid '):
             key = read_string(oldlines, i)
-        if line.startswith('msgstr '):
+        elif line.startswith('msgstr '):
             value = read_string(oldlines, i)
-            if key == '' or value == '':  # header or untranslated
+            if current_fuzzy or key == '' or value == '':  # fuzzy, header or untranslated
+                current_fuzzy = False
                 continue
             if ignore_case:
                 olddict[key.lower()] = value
             else:
                 olddict[key] = value
+            current_fuzzy = False
+        elif line.startswith('msgstr['):
+            current_fuzzy = False
 
     newdict = {}
     lines = newfd.readlines()
