@@ -56,5 +56,53 @@ class TestPo2Po(unittest.TestCase):
         self.check(old, new, new)
 
 
+    def test_fuzzy_source_is_skipped(self):
+        old = '#, fuzzy\nmsgid "hello"\nmsgstr "namaste"\n'
+        new = 'msgid "hello"\nmsgstr ""\n'
+        self.check(old, new, new)
+
+    def test_fuzzy_with_other_flags_is_skipped(self):
+        old = '#, fuzzy, c-format\nmsgid "hello"\nmsgstr "namaste"\n'
+        new = 'msgid "hello"\nmsgstr ""\n'
+        self.check(old, new, new)
+
+    def test_non_fuzzy_flag_does_not_skip_entry(self):
+        old = '#, c-format\nmsgid "hello"\nmsgstr "namaste"\n'
+        new = 'msgid "hello"\nmsgstr ""\n'
+        self.check(old, new, OLD)
+
+    def test_fuzzy_plural_does_not_leak_to_next_entry(self):
+        old = (
+            '#, fuzzy\n'
+            'msgid "%d item"\n'
+            'msgid_plural "%d items"\n'
+            'msgstr[0] "un élément"\n'
+            'msgstr[1] "des éléments"\n'
+            'msgid "hello"\n'
+            'msgstr "namaste"\n'
+        )
+        new = (
+            'msgid "%d item"\n'
+            'msgid_plural "%d items"\n'
+            'msgstr[0] ""\n'
+            'msgstr[1] ""\n'
+            'msgid "hello"\n'
+            'msgstr ""\n'
+        )
+        expected = (
+            'msgid "%d item"\n'
+            'msgid_plural "%d items"\n'
+            'msgstr[0] ""\n'
+            'msgstr[1] ""\n'
+            'msgid "hello"\n'
+            'msgstr "namaste"\n'
+        )
+        self.check(old, new, expected)
+
+    def test_obsolete_fuzzy_flag_does_not_leak(self):
+        old = '#, fuzzy\n#~ msgid "gone"\n#~ msgstr "x"\n\n' + OLD
+        new = 'msgid "hello"\nmsgstr ""\n'
+        self.check(old, new, OLD)
+
 if __name__ == "__main__":
     unittest.main()
