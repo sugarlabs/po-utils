@@ -351,8 +351,8 @@ class OuterSpaceTests(unittest.TestCase):
         self.assertIn('msgid "Shared  with"\nmsgstr ""\n', output)
 
 
-class UnsupportedEntryTests(unittest.TestCase):
-    """A plural entry cannot be carried over, so nothing may be written."""
+class PluralEntryTests(unittest.TestCase):
+    """Plural entries (msgid_plural / msgstr[N]) are preserved without corruption."""
 
     def write_catalogs(self, pot_text, po_text):
         folder = tempfile.mkdtemp()
@@ -365,7 +365,7 @@ class UnsupportedEntryTests(unittest.TestCase):
             po_fd.write(po_text)
         return pot, po
 
-    def test_a_plural_in_the_pot_file_is_refused(self):
+    def test_a_plural_in_the_pot_file_is_written_cleanly(self):
         pot, po = self.write_catalogs(
             POT_HEADER
             + '#: js/a.js:1\nmsgid "Save"\nmsgstr ""\n'
@@ -374,26 +374,53 @@ class UnsupportedEntryTests(unittest.TestCase):
             PO_HEADER,
         )
 
-        with self.assertRaises(pot2po.UnsupportedEntryError) as raised:
-            pot2po.convert_pot_to_po(pot, po, "")
+        pot2po.convert_pot_to_po(pot, po, "")
 
-        self.assertIn(pot, str(raised.exception))
-        self.assertIn("plural", str(raised.exception))
-        self.assertFalse(Path(po + "_").exists())
+        with open(po + "_", "r", encoding="utf-8") as fd:
+            output = fd.read()
+        self.assertIn(
+            'msgid "%d file"\nmsgid_plural "%d files"\nmsgstr[0] ""\nmsgstr[1] ""\n',
+            output,
+        )
+        self.assertNotIn('msgid "lural', output)
 
-    def test_a_plural_in_the_po_file_is_refused(self):
+    def test_a_plural_in_the_po_file_preserves_translations_and_flags(self):
+        pot, po = self.write_catalogs(
+            POT_HEADER
+            + '#: js/a.js:2\nmsgid "%d file"\nmsgid_plural "%d files"\n'
+            'msgstr[0] ""\nmsgstr[1] ""\n',
+            PO_HEADER
+            + '#: js/a.js:2\n#, fuzzy\nmsgid "%d file"\nmsgid_plural "%d files"\n'
+            'msgstr[0] "%d archivo"\nmsgstr[1] "%d archivos"\n',
+        )
+
+        pot2po.convert_pot_to_po(pot, po, "")
+
+        with open(po + "_", "r", encoding="utf-8") as fd:
+            output = fd.read()
+        self.assertIn(
+            '#, fuzzy\nmsgid "%d file"\nmsgid_plural "%d files"\n'
+            'msgstr[0] "%d archivo"\nmsgstr[1] "%d archivos"\n',
+            output,
+        )
+
+    def test_an_obsolete_plural_in_the_po_file_stays_obsolete(self):
         pot, po = self.write_catalogs(
             POT_HEADER + '#: js/a.js:1\nmsgid "Save"\nmsgstr ""\n',
             PO_HEADER
             + '#: js/a.js:2\nmsgid "%d file"\nmsgid_plural "%d files"\n'
-            'msgstr[0] "archivo"\nmsgstr[1] "archivos"\n',
+            'msgstr[0] "%d archivo"\nmsgstr[1] "%d archivos"\n',
         )
 
-        with self.assertRaises(pot2po.UnsupportedEntryError) as raised:
-            pot2po.convert_pot_to_po(pot, po, "")
+        pot2po.convert_pot_to_po(pot, po, "")
 
-        self.assertIn(po, str(raised.exception))
-        self.assertFalse(Path(po + "_").exists())
+        with open(po + "_", "r", encoding="utf-8") as fd:
+            output = fd.read()
+        self.assertIn(
+            '#~ msgid "%d file"\n#~ msgid_plural "%d files"\n'
+            '#~ msgstr[0] "%d archivo"\n#~ msgstr[1] "%d archivos"\n',
+            output,
+        )
 
     def test_a_wrapped_entry_is_still_carried_over(self):
         pot, po = self.write_catalogs(
@@ -406,27 +433,9 @@ class UnsupportedEntryTests(unittest.TestCase):
 
         pot2po.convert_pot_to_po(pot, po, "")
 
-        output = Path(po + "_").read_text(encoding="utf-8")
+        with open(po + "_", "r", encoding="utf-8") as fd:
+            output = fd.read()
         self.assertIn('msgid "A message the extraction tool wrapped over two lines"', output)
-
-    def test_the_command_line_exits_non_zero_and_writes_nothing(self):
-        pot, po = self.write_catalogs(
-            POT_HEADER
-            + '#: js/a.js:2\nmsgid "%d file"\nmsgid_plural "%d files"\n'
-            'msgstr[0] ""\nmsgstr[1] ""\n',
-            PO_HEADER,
-        )
-        script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "pot2po.py")
-
-        result = subprocess.run(
-            [sys.executable, script, pot, po],
-            capture_output=True,
-            text=True,
-        )
-
-        self.assertEqual(result.returncode, 1, result.stderr)
-        self.assertIn("plural", result.stderr)
-        self.assertFalse(Path(po + "_").exists())
 
 
 if __name__ == "__main__":

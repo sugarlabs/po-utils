@@ -111,14 +111,11 @@ def recover_translations(pot_list, po_dict, po_comment_dict):
 
 
 def convert_pot_to_po(pot_filename, po_filename, trans_filename):
-    check_entries_supported(pot_filename)
-    check_entries_supported(po_filename)
-    if trans_filename != "":
-        check_entries_supported(trans_filename)
-
     # Read data from the existing POT file
     pot_fd = open(pot_filename, "r", encoding="utf-8")
     pot_list = []
+    pot_plural_dict = {}
+    pot_plural_forms = {}
 
     trans_note = []
     pot_trans_dict = {}  # //.TRANS
@@ -131,7 +128,12 @@ def convert_pot_to_po(pot_filename, po_filename, trans_filename):
             line_numbers.append(line)
         elif line[0:2] == "#.":
             trans_note.append(line)
-        elif line[0:5] == "msgid":
+        elif line.startswith("msgid_plural "):
+            pot_plural_dict[key] = line[14:-2]
+        elif line.startswith("msgstr["):
+            idx = line[7:line.index("]")]
+            pot_plural_forms.setdefault(key, []).append(idx)
+        elif line.startswith("msgid "):
             key = line[7:-2]
             pot_list.append(key)
 
@@ -158,15 +160,17 @@ def convert_pot_to_po(pot_filename, po_filename, trans_filename):
                 continue
             elif line[0:2] == "#.":
                 continue
-            elif line[0:5] == "msgid":
+            elif line.startswith("msgid "):
                 key = line[7:-2]
-            elif line[0:6] == "msgstr":
+            elif line.startswith("msgstr "):
                 trans_dict[key] = line[8:-2]
 
         trans_fd.close()
 
     po_fd = open(po_filename, "r", encoding="utf-8")
     po_dict = {}
+    po_plural_dict = {}
+    po_plural_translations = {}
     po_header = "msgid \"\"\nmsgstr \"\"\n"
 
     # Comments about the file itself (title, translators, a flag) go above the
@@ -211,19 +215,81 @@ def convert_pot_to_po(pot_filename, po_filename, trans_filename):
             # written inside the header by an earlier run.  Move them back up.
             header_comments += entry_comments
             entry_comments = []
-        elif line[0:5] == "msgid":
+        elif line.startswith("msgid_plural "):
+            po_plural_dict[key] = line[14:-2]
+        elif line.startswith("#~msgid_plural "):
+            po_plural_dict[key] = line[16:-2]
+        elif line.startswith("#~ msgid_plural "):
+            po_plural_dict[key] = line[17:-2]
+        elif line.startswith("msgid "):
             key = line[7:-2]
             if key != "":
                 end_of_header = True
-        elif line[0:7] == "#~msgid":
+        elif line.startswith("#~msgid "):
             key = line[9:-2]
             if key != "":
                 end_of_header = True
-        elif line[0:8] == "#~ msgid":
+        elif line.startswith("#~ msgid "):
             key = line[10:-2]
             if key != "":
                 end_of_header = True
-        elif line[0:6] == "msgstr":
+        elif line.startswith("msgstr["):
+            if key == "":
+                continue
+            idx, _, rest = line[7:].partition("] ")
+            value = rest[1:-2]
+            po_plural_translations.setdefault(key, {})[idx] = value
+
+            if len(trans_note) > 0:
+                po_trans_dict[key] = trans_note
+                trans_note = []
+
+            if len(line_numbers) > 0:
+                po_line_numbers_dict[key] = line_numbers
+                line_numbers = []
+
+            if len(entry_comments) > 0:
+                po_comment_dict[key] = entry_comments
+                entry_comments = []
+        elif line.startswith("#~msgstr["):
+            if key == "":
+                continue
+            idx, _, rest = line[9:].partition("] ")
+            value = rest[1:-2]
+            forms = po_plural_translations.setdefault(key, {})
+            forms[idx] = forms.get(idx) or value
+
+            if len(trans_note) > 0:
+                po_trans_dict[key] = trans_note
+                trans_note = []
+
+            if len(line_numbers) > 0:
+                po_line_numbers_dict[key] = line_numbers
+                line_numbers = []
+
+            if len(entry_comments) > 0:
+                po_comment_dict[key] = entry_comments
+                entry_comments = []
+        elif line.startswith("#~ msgstr["):
+            if key == "":
+                continue
+            idx, _, rest = line[10:].partition("] ")
+            value = rest[1:-2]
+            forms = po_plural_translations.setdefault(key, {})
+            forms[idx] = forms.get(idx) or value
+
+            if len(trans_note) > 0:
+                po_trans_dict[key] = trans_note
+                trans_note = []
+
+            if len(line_numbers) > 0:
+                po_line_numbers_dict[key] = line_numbers
+                line_numbers = []
+
+            if len(entry_comments) > 0:
+                po_comment_dict[key] = entry_comments
+                entry_comments = []
+        elif line.startswith("msgstr "):
             if key == "":
                 header_started = True
                 entry_comments = []
@@ -243,7 +309,7 @@ def convert_pot_to_po(pot_filename, po_filename, trans_filename):
             if len(entry_comments) > 0:
                 po_comment_dict[key] = entry_comments
                 entry_comments = []
-        elif line[0:8] == "#~msgstr":
+        elif line.startswith("#~msgstr "):
             if key == "":
                 continue
             value = line[10:-2]
@@ -260,7 +326,7 @@ def convert_pot_to_po(pot_filename, po_filename, trans_filename):
             if len(entry_comments) > 0:
                 po_comment_dict[key] = entry_comments
                 entry_comments = []
-        elif line[0:9] == "#~ msgstr":
+        elif line.startswith("#~ msgstr "):
             if key == "":
                 continue
             value = line[11:-2]
@@ -315,12 +381,22 @@ def convert_pot_to_po(pot_filename, po_filename, trans_filename):
             for j in range(len(po_comment_dict[pot_list[i]])):
                 output.write("%s" % (po_comment_dict[pot_list[i]][j]))
 
-        if pot_list[i] in po_dict:
+        if pot_list[i] in pot_plural_dict:
+            output.write('msgid "%s"\nmsgid_plural "%s"\n' % (pot_list[i], pot_plural_dict[pot_list[i]]))
+            po_forms = po_plural_translations.get(pot_list[i], {})
+            indices = pot_plural_forms.get(pot_list[i], sorted(po_forms.keys()) or ["0", "1"])
+            for idx in indices:
+                output.write('msgstr[%s] "%s"\n' % (idx, po_forms.get(idx, "")))
+            output.write("\n")
+        elif pot_list[i] in po_dict:
             output.write('msgid "%s"\nmsgstr "%s"\n\n' % (pot_list[i], po_dict[pot_list[i]]))
         else:
             output.write('msgid "%s"\nmsgstr ""\n\n' % (pot_list[i]))
 
-    for phrase in po_dict:
+    obsolete_phrases = list(po_dict.keys()) + [
+        p for p in po_plural_translations if p not in po_dict
+    ]
+    for phrase in obsolete_phrases:
         if not phrase in pot_list:
             if phrase in po_line_numbers_dict:
                 for j in range(len(po_line_numbers_dict[phrase])):
@@ -337,7 +413,15 @@ def convert_pot_to_po(pot_filename, po_filename, trans_filename):
                 for j in range(len(po_comment_dict[phrase])):
                     output.write("%s" % (po_comment_dict[phrase][j]))
 
-            output.write('#~ msgid "%s"\n#~ msgstr "%s"\n\n' % (phrase, po_dict[phrase]))
+            if phrase in po_plural_dict:
+                output.write(
+                    '#~ msgid "%s"\n#~ msgid_plural "%s"\n' % (phrase, po_plural_dict[phrase])
+                )
+                for idx, val in sorted(po_plural_translations.get(phrase, {}).items()):
+                    output.write('#~ msgstr[%s] "%s"\n' % (idx, val))
+                output.write("\n")
+            else:
+                output.write('#~ msgid "%s"\n#~ msgstr "%s"\n\n' % (phrase, po_dict[phrase]))
 
     output.close()
 
